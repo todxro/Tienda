@@ -13,11 +13,16 @@ import java.util.List;
 public class GestorCupones {
     private static final String RUTA_ARCHIVO = "cupones.csv";
     private static final String ENCABEZADO = "codigo,tipo,valor,fechaVencimiento,usosMaximos,usosRealizados";
+    private static final Object BLOQUEO_ARCHIVO = new Object();
 
     private final List<Cupon> cupones = new ArrayList<>();
 
     public GestorCupones() throws IOException {
         cargar();
+    }
+
+    public GestorCupones(List<Cupon> iniciales) {
+        cupones.addAll(iniciales);
     }
 
     // lee el archivo y llena la lista, salta las lineas con formato malo
@@ -55,7 +60,7 @@ public class GestorCupones {
     }
 
     // devuelve el cupon con ese codigo o null si no existe
-    public Cupon buscar(String codigo) {
+    public synchronized Cupon buscar(String codigo) {
         if (codigo == null) {
             return null;
         }
@@ -69,24 +74,57 @@ public class GestorCupones {
 
     // agrega un cupon nuevo, devuelve false si el codigo ya existe
     public boolean agregar(Cupon cupon) throws IOException {
-        if (buscar(cupon.getCodigo()) != null) {
-            return false;
+        synchronized (BLOQUEO_ARCHIVO) {
+            cargar();
+            if (buscar(cupon.getCodigo()) != null) {
+                return false;
+            }
+            cupones.add(cupon);
+            guardar();
+            return true;
         }
-        cupones.add(cupon);
-        guardar();
-        return true;
     }
 
     // suma un uso al cupon y lo deja guardado en el archivo
     public void registrarUso(String codigo) throws IOException {
-        Cupon cupon = buscar(codigo);
-        if (cupon != null) {
+        synchronized (BLOQUEO_ARCHIVO) {
+            cargar();
+            Cupon cupon = buscar(codigo);
+            if (cupon == null) {
+                throw new IllegalStateException("El cupón ya no está disponible.");
+            }
+            String motivo = cupon.validar();
+            if (motivo != null) {
+                throw new IllegalStateException(motivo);
+            }
             cupon.registrarUso();
+            try {
+                guardar();
+            } catch (IOException ex) {
+                cupon.revertirUso();
+                throw ex;
+            }
+        }
+    }
+
+    public void revertirUso(String codigo) throws IOException {
+        synchronized (BLOQUEO_ARCHIVO) {
+            cargar();
+            Cupon cupon = buscar(codigo);
+            if (cupon == null || cupon.getUsosRealizados() == 0) {
+                throw new IOException("No se pudo revertir el uso del cupón.");
+            }
+            cupon.revertirUso();
             guardar();
         }
     }
 
-    public List<Cupon> getCupones() {
+    public synchronized List<Cupon> getCupones() {
         return new ArrayList<>(cupones);
+    }
+
+    public synchronized void reemplazarTodos(List<Cupon> nuevos) {
+        cupones.clear();
+        cupones.addAll(nuevos);
     }
 }

@@ -21,6 +21,8 @@ public class Venta {
     private String modalidadEntrega;
     private String direccionEntrega;
     private String itemsInventario;
+    private double descuentoOferta;
+    private double descuentoCupon;
     
     public Venta(String idVenta, Date fecha, String rutCliente, String nombreCliente, 
                  String correoCliente, String detalleProductos, double subtotal, double iva, double total) {
@@ -37,6 +39,8 @@ public class Venta {
         this.descuento = 0;
         this.estado = EstadoPedido.PENDIENTE; // toda venta nueva parte como pendiente
         this.itemsInventario = "";
+        this.descuentoOferta = 0;
+        this.descuentoCupon = 0;
     }
 
     // constructor para ventas con cupon, guarda el codigo y el monto descontado
@@ -51,6 +55,14 @@ public Venta(String idVenta, Date fecha, String rutCliente, String nombreCliente
                  String correoCliente, String detalleProductos, double subtotal, double iva, double total,
                  String cupon, double descuento, double costoEnvio,
                  String modalidadEntrega, String direccionEntrega) {
+        this(idVenta, fecha, rutCliente, nombreCliente, correoCliente, detalleProductos, subtotal, iva, total,
+                cupon, descuento, costoEnvio, modalidadEntrega, direccionEntrega, 0, descuento);
+    }
+
+    public Venta(String idVenta, Date fecha, String rutCliente, String nombreCliente,
+                 String correoCliente, String detalleProductos, double subtotal, double iva, double total,
+                 String cupon, double descuento, double costoEnvio, String modalidadEntrega,
+                 String direccionEntrega, double descuentoOferta, double descuentoCupon) {
         this.idVenta = idVenta;
         this.fecha = fecha;
         this.rutCliente = rutCliente;
@@ -67,6 +79,8 @@ public Venta(String idVenta, Date fecha, String rutCliente, String nombreCliente
         this.modalidadEntrega = modalidadEntrega == null ? Despacho.RETIRO_TIENDA : modalidadEntrega;
         this.direccionEntrega = direccionEntrega == null ? "Retiro en local" : direccionEntrega;
         this.itemsInventario = "";
+        this.descuentoOferta = descuentoOferta;
+        this.descuentoCupon = descuentoCupon;
     }
 
     public String getIdVenta() { return idVenta; }
@@ -78,6 +92,8 @@ public Venta(String idVenta, Date fecha, String rutCliente, String nombreCliente
     public String getModalidadEntrega() { return modalidadEntrega; }
     public String getDireccionEntrega() { return direccionEntrega; }
     public String getItemsInventario() { return itemsInventario; }
+    public double getDescuentoOferta() { return descuentoOferta; }
+    public double getDescuentoCupon() { return descuentoCupon; }
     public void setItemsInventario(String itemsInventario) {
         this.itemsInventario = itemsInventario == null ? "" : itemsInventario;
     }
@@ -103,7 +119,7 @@ public Venta(String idVenta, Date fecha, String rutCliente, String nombreCliente
                 + escaparCSV(detalleProductos) + "," + subtotal + "," + iva + "," + total + ","
                 + escaparCSV(cupon) + "," + descuento + "," + estado.name() + ","
                 + costoEnvio + "," + escaparCSV(modalidadEntrega) + "," + escaparCSV(direccionEntrega)
-                + "," + escaparCSV(itemsInventario);
+                + "," + escaparCSV(itemsInventario) + "," + descuentoOferta + "," + descuentoCupon;
     }   
     private String escaparCSV(String valor) {
         if (valor == null) {

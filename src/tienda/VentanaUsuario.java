@@ -38,6 +38,8 @@ public class VentanaUsuario extends JFrame {
     private Carrito carrito;
     private final Inventario inventario;
     private final GestorUsuarios gestorUsuarios;
+    private final GestorOfertas gestorOfertas;
+    private final GestorCupones gestorCupones;
     private final CardLayout tarjetas = new CardLayout();
     private final JPanel paneles = new JPanel(tarjetas);
     private JFrame ventanaCarrito;
@@ -48,7 +50,6 @@ public class VentanaUsuario extends JFrame {
     private DefaultTableModel modeloCarrito;
     private JLabel cantidadProductosCarrito;
     private JLabel valorSubtotalCarrito;
-    private JLabel valorDescuentoCarrito;
     private JLabel valorIVACarrito;
     private JPanel contenidoCarrito;
     private CardLayout tarjetasCarrito;
@@ -87,6 +88,13 @@ public class VentanaUsuario extends JFrame {
     private JPanel panelDatosDespacho;
     private JLabel labelPlazoEnvio;
     private JLabel valorEnvioCarrito;
+    private JLabel valorOfertaCarrito;
+    private JLabel valorCuponCarrito;
+    private JLabel valorNetoCarrito;
+    private JTextField campoNombreReceptor;
+    private DefaultTableModel modeloMisPedidos;
+    private JLabel estadoMisPedidos;
+    private String idPedidoPendiente;
 
     public VentanaUsuario() {
         this(null);
@@ -97,6 +105,20 @@ public class VentanaUsuario extends JFrame {
         this.carrito = usuario == null ? new Carrito() : usuario.getCarrito();
         this.inventario = new Inventario();
         this.gestorUsuarios = new GestorUsuarios();
+        GestorOfertas ofertasCargadas;
+        GestorCupones cuponesCargados;
+        try {
+            ofertasCargadas = new GestorOfertas();
+            cuponesCargados = new GestorCupones();
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo cargar la configuración de promociones: "
+                    + ex.getMessage(), "Error de configuración", JOptionPane.ERROR_MESSAGE);
+            ofertasCargadas = new GestorOfertas(java.util.Collections.emptyList());
+            cuponesCargados = new GestorCupones(java.util.Collections.emptyList());
+        }
+        this.gestorOfertas = ofertasCargadas;
+        this.gestorCupones = cuponesCargados;
+        this.carrito.setGestorOfertas(gestorOfertas);
 
         setTitle("Tienda");
         setSize(1000, 650);
@@ -362,8 +384,8 @@ public class VentanaUsuario extends JFrame {
             btnCerrarSesion.addActionListener(e -> {
                 usuario = null;
                 carrito.vaciarCarrito();
-                inventario.guardarEnArchivo();
                 carrito = new Carrito();
+                carrito.setGestorOfertas(gestorOfertas);
                 mostrarCatalogo();
             });
             busqueda.add(btnCerrarSesion);
@@ -1021,19 +1043,23 @@ private JPanel crearTarjeta(Producto producto) {
         filaModalidad.add(tituloEntrega);
         filaModalidad.add(comboModalidadEntrega);
 
-        panelDatosDespacho = new JPanel(new GridLayout(3, 2, 8, 6));
+        panelDatosDespacho = new JPanel(new GridLayout(4, 2, 8, 6));
         panelDatosDespacho.setBackground(MARFIL);
         comboRegionEnvio = new JComboBox<>();
+        campoNombreReceptor = new JTextField();
         campoComunaEnvio = new JTextField();
         campoDireccionEnvio = new JTextField();
 
+        JLabel lblReceptor = new JLabel("Nombre de quien recibe:");
         JLabel lblRegion = new JLabel("Región:");
         JLabel lblComuna = new JLabel("Comuna:");
         JLabel lblDireccion = new JLabel("Dirección:");
-        for (JLabel lbl : new JLabel[] { lblRegion, lblComuna, lblDireccion }) {
+        for (JLabel lbl : new JLabel[] { lblReceptor, lblRegion, lblComuna, lblDireccion }) {
             lbl.setForeground(TEXTO_CLARO);
             lbl.setFont(new Font("SansSerif", Font.PLAIN, 13));
         }
+        panelDatosDespacho.add(lblReceptor);
+        panelDatosDespacho.add(campoNombreReceptor);
         panelDatosDespacho.add(lblRegion);
         panelDatosDespacho.add(comboRegionEnvio);
         panelDatosDespacho.add(lblComuna);
@@ -1084,26 +1110,33 @@ private JPanel crearTarjeta(Producto producto) {
         seccionCupon.add(tituloCupon, BorderLayout.NORTH);
         seccionCupon.add(controlesCupon, BorderLayout.CENTER);
 
-        JPanel resumen = new JPanel(new GridLayout(5, 2, 12, 6));
+        JPanel resumen = new JPanel(new GridLayout(7, 2, 12, 6));
         resumen.setBackground(MARFIL);
         resumen.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(215, 203, 184)),
                 BorderFactory.createEmptyBorder(10, 16, 10, 16)));
         JLabel labelSubtotal = new JLabel("Subtotal");
-        JLabel labelDescuento = new JLabel("Descuento");
+        JLabel labelOferta = new JLabel("Descuento por oferta");
+        JLabel labelCupon = new JLabel("Descuento por cupón");
+        JLabel labelNeto = new JLabel("Subtotal neto");
         JLabel labelEnvio = new JLabel("Envío");
         JLabel labelIVA = new JLabel("IVA (19%)");
         JLabel labelTotalTexto = new JLabel("Total");
         valorSubtotalCarrito = new JLabel("$0", SwingConstants.RIGHT);
-        valorDescuentoCarrito = new JLabel("$0", SwingConstants.RIGHT);
+        valorOfertaCarrito = new JLabel("$0", SwingConstants.RIGHT);
+        valorCuponCarrito = new JLabel("$0", SwingConstants.RIGHT);
+        valorNetoCarrito = new JLabel("$0", SwingConstants.RIGHT);
         valorEnvioCarrito = new JLabel("$0", SwingConstants.RIGHT);
         valorIVACarrito = new JLabel("$0", SwingConstants.RIGHT);
         labelTotal = new JLabel("$0", SwingConstants.RIGHT);
-        for (JLabel etiqueta : new JLabel[] {labelSubtotal, labelDescuento, labelEnvio, labelIVA}) {
+        for (JLabel etiqueta : new JLabel[] {
+                labelSubtotal, labelOferta, labelCupon, labelNeto, labelEnvio, labelIVA}) {
             etiqueta.setForeground(TEXTO_CLARO);
             etiqueta.setFont(new Font("SansSerif", Font.PLAIN, 14));
         }
-        for (JLabel valor : new JLabel[] {valorSubtotalCarrito, valorDescuentoCarrito, valorEnvioCarrito, valorIVACarrito}) {
+        for (JLabel valor : new JLabel[] {
+                valorSubtotalCarrito, valorOfertaCarrito, valorCuponCarrito, valorNetoCarrito,
+                valorEnvioCarrito, valorIVACarrito}) {
             valor.setForeground(TEXTO);
             valor.setFont(new Font("SansSerif", Font.PLAIN, 14));
         }
@@ -1113,8 +1146,12 @@ private JPanel crearTarjeta(Producto producto) {
         labelTotal.setFont(new Font("SansSerif", Font.BOLD, 20));
         resumen.add(labelSubtotal);
         resumen.add(valorSubtotalCarrito);
-        resumen.add(labelDescuento);
-        resumen.add(valorDescuentoCarrito);
+        resumen.add(labelOferta);
+        resumen.add(valorOfertaCarrito);
+        resumen.add(labelCupon);
+        resumen.add(valorCuponCarrito);
+        resumen.add(labelNeto);
+        resumen.add(valorNetoCarrito);
         resumen.add(labelEnvio);
         resumen.add(valorEnvioCarrito);
         resumen.add(labelIVA);
@@ -1137,13 +1174,15 @@ private JPanel crearTarjeta(Producto producto) {
         botonVaciarCarrito = new JButton("Vaciar carrito");
         estilizarBoton(botonVaciarCarrito, SUPERFICIE, TEXTO);
         botonVaciarCarrito.addActionListener(e -> {
+            if (idPedidoPendiente != null) {
+                return;
+            }
             if (carrito.getProductos().isEmpty()) {
                 JOptionPane.showMessageDialog(ventanaActiva(), "El carrito ya está vacío.",
                         "Carrito", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             carrito.vaciarCarrito();
-            inventario.guardarEnArchivo();
             temporizador.reiniciar();
             campoCupon.setText("");
             actualizarVista();
@@ -1153,6 +1192,9 @@ private JPanel crearTarjeta(Producto producto) {
         estilizarBoton(botonQuitarUnidadCarrito, SUPERFICIE, TEXTO);
         botonQuitarUnidadCarrito.setToolTipText("Quita una unidad del producto seleccionado.");
         botonQuitarUnidadCarrito.addActionListener(e -> {
+            if (idPedidoPendiente != null) {
+                return;
+            }
             int filaSeleccionada = tablaCarrito.getSelectedRow();
             if (filaSeleccionada < 0) {
                 JOptionPane.showMessageDialog(ventanaActiva(), "Selecciona un producto para quitar una unidad.",
@@ -1160,7 +1202,6 @@ private JPanel crearTarjeta(Producto producto) {
                 return;
             }
             carrito.quitarUnidad(tablaCarrito.convertRowIndexToModel(filaSeleccionada));
-            inventario.guardarEnArchivo();
             temporizador.reiniciar();
             actualizarVista();
         });
@@ -1202,6 +1243,9 @@ private JPanel crearTarjeta(Producto producto) {
     }
 
     private void agregarAlCarrito(Producto producto) {
+        if (idPedidoPendiente != null) {
+            return;
+        }
         // el producto ahora llega desde el boton de su tarjeta
         int cantidad;
         try {
@@ -1231,7 +1275,6 @@ private JPanel crearTarjeta(Producto producto) {
             }
             agregadas++;
         }
-        inventario.guardarEnArchivo(); // persiste la reserva
         temporizador.reiniciar();
 
         if (agregadas == 0) {
@@ -1244,41 +1287,43 @@ private JPanel crearTarjeta(Producto producto) {
     }
 
     private void comprarProductos() {
-        // Calcula los importes, registra la venta y persiste el stock actualizado.
         if (carrito.getProductos().isEmpty()) {
             JOptionPane.showMessageDialog(ventanaActiva(), "El carrito está vacío.", "Compra",
                     JOptionPane.WARNING_MESSAGE);
             return;
         }
-
-        String rutCliente = usuario == null ? "" : usuario.getRut();
-
-        GestorCupones gestorCupones = null;
-        Cupon cuponCompra = carrito.getCupon();
-        if (cuponCompra != null) {
-            try {
-                gestorCupones = new GestorCupones();
-                cuponCompra = gestorCupones.buscar(cuponCompra.getCodigo());
-                String motivo = cuponCompra == null ? "El cupón ya no está disponible."
-                        : carrito.aplicarCupon(cuponCompra);
-                if (motivo != null) {
-                    quitarCupon();
-                    JOptionPane.showMessageDialog(ventanaActiva(), motivo, "Cupón no disponible",
-                            JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(ventanaActiva(),
-                        "No se pudieron cargar los cupones: " + ex.getMessage(),
-                        "Error al cargar cupones", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
+        if (idPedidoPendiente != null) {
+            return;
+        }
+        if (clienteSocket == null || !clienteSocket.estaConectado()) {
+            JOptionPane.showMessageDialog(ventanaActiva(),
+                    "Conéctate al servidor ADMIN para confirmar y registrar tu pedido.",
+                    "Sin conexión con ADMIN", JOptionPane.WARNING_MESSAGE);
+            return;
         }
 
-        String modalidad = comboModalidadEntrega == null
-                ? "Retiro en tienda" : comboModalidadEntrega.getSelectedItem().toString();
-        String direccionFinal = "Retiro en tienda";
-        if ("Despacho a domicilio".equals(modalidad)) {
+        Cupon cuponCompra = carrito.getCupon();
+        String codigoCupon = "";
+        if (cuponCompra != null) {
+            Cupon cupónVigente = gestorCupones.buscar(cuponCompra.getCodigo());
+            String motivo = cupónVigente == null ? "El cupón ya no está disponible."
+                    : cupónVigente.validar();
+            if (motivo != null) {
+                quitarCupon();
+                JOptionPane.showMessageDialog(ventanaActiva(), motivo, "Cupón no disponible",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            codigoCupon = cupónVigente.getCodigo();
+        }
+
+        String modalidad = comboModalidadEntrega == null ? Despacho.RETIRO_TIENDA
+                : String.valueOf(comboModalidadEntrega.getSelectedItem());
+        String receptor = "";
+        String calle = "";
+        String comuna = "";
+        String region = "";
+        if (Despacho.DESPACHO_DOMICILIO.equals(modalidad)) {
             TarifaEnvio tarifa = obtenerTarifaSeleccionada();
             if (tarifa == null) {
                 JOptionPane.showMessageDialog(ventanaActiva(),
@@ -1286,100 +1331,44 @@ private JPanel crearTarjeta(Producto producto) {
                         JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            String comuna = campoComunaEnvio.getText().trim();
-            String calle = campoDireccionEnvio.getText().trim();
-            if (comuna.isEmpty() || calle.isEmpty()) {
-                JOptionPane.showMessageDialog(ventanaActiva(),
-                        "Ingresa la comuna y dirección para el despacho a domicilio.",
-                        "Falta dirección", JOptionPane.WARNING_MESSAGE);
+            receptor = campoNombreReceptor.getText().trim();
+            calle = campoDireccionEnvio.getText().trim();
+            comuna = campoComunaEnvio.getText().trim();
+            region = tarifa.getRegion();
+            Despacho despacho = new Despacho();
+            despacho.configurarDespachoDomicilio(new Direccion(receptor, calle, comuna, region),
+                    tarifa, carrito.calcularSubtotalNeto(), gestorEnvios.getMontoMinimoGratis());
+            String errorDespacho = despacho.validar();
+            if (errorDespacho != null) {
+                JOptionPane.showMessageDialog(ventanaActiva(), errorDespacho,
+                        "Datos de despacho incompletos", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            direccionFinal = (calle + ", " + comuna + " (" + tarifa.getRegion() + ")").replace(";", ",");
         }
 
-        double descuento = carrito.calcularDescuento();
-        double subtotalNeto = carrito.calcularSubtotalNeto();
-        double costoEnvio = calcularCostoEnvioActual();
-        double iva = carrito.calcularIVA();
-        double total = carrito.calcularTotal() + costoEnvio;
-
-        // construye el detalle 
-        StringBuilder detalles = new StringBuilder();
-        StringBuilder itemsInventario = new StringBuilder();
-        for (Producto p : carrito.getProductos()) {
-            int cant = carrito.getCantidad(p.getId());
-            detalles.append(cant).append("x ").append(p.getNombre()).append(" | ");
-            if (itemsInventario.length() > 0) {
-                itemsInventario.append(';');
-            }
-            itemsInventario.append(p.getId()).append(':').append(cant);
-        }
-        if (cuponCompra != null) {
-            detalles.append("Cupón ").append(cuponCompra.getCodigo()).append(" (-")
-                    .append(formatearPrecio(descuento)).append(") | ");
-        }
-
-        // crea el gestor y genera una nueva venta 
-        GestorVentas gestorVentas = new GestorVentas();
-        String numeroTicket = "";
-        java.util.Date fechaActual = new java.util.Date(); 
         String nombreCompleto = usuario == null ? "Invitado" : usuario.getNombre() + " " + usuario.getApellido();
-
-        Venta nuevaVenta = new Venta(
-            numeroTicket,
-            fechaActual,
-            rutCliente,
-            nombreCompleto,
-            usuario == null ? "" : usuario.getCorreo(),
-            detalles.toString(),
-            subtotalNeto,
-            iva,
-            total,
-            cuponCompra == null ? "" : cuponCompra.getCodigo(),
-            descuento,
-            costoEnvio,
-            modalidad,
-            direccionFinal
-        );
-        nuevaVenta.setItemsInventario(itemsInventario.toString());
-
-        // Guarda la venta antes de consumir el cupón para no descontar usos si falla el registro.
         try {
-            if (usuario == null) {
-                numeroTicket = gestorVentas.guardarVentaInvitado(nuevaVenta);
-            } else {
-                numeroTicket = gestorVentas.guardarVenta(nuevaVenta);
+            java.util.Map<String, Integer> cantidades = new java.util.LinkedHashMap<>();
+            for (Producto producto : carrito.getProductos()) {
+                cantidades.put(producto.getId(), carrito.getCantidad(producto.getId()));
             }
-        } catch (IOException e) {
-            JOptionPane.showMessageDialog(ventanaActiva(), "No se pudo guardar la venta: " + e.getMessage(),
-                    "Error al guardar la venta", JOptionPane.ERROR_MESSAGE);
-            return;
+            idPedidoPendiente = clienteSocket.registrarPedido(nombreCompleto,
+                    usuario == null ? "" : usuario.getRut(),
+                    usuario == null ? "" : usuario.getCorreo(), cantidades, codigoCupon,
+                    modalidad, receptor, calle, comuna, region);
+            temporizador.detener();
+            botonComprarCarrito.setEnabled(false);
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(ventanaActiva(), ex.getMessage(),
+                    "No se pudo enviar el pedido", JOptionPane.ERROR_MESSAGE);
         }
-        if (cuponCompra != null) {
-            try {
-                gestorCupones.registrarUso(cuponCompra.getCodigo());
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(ventanaActiva(),
-                        "La compra quedó registrada, pero no se pudo actualizar el uso del cupón: "
-                                + ex.getMessage(),
-                        "Error al actualizar cupón", JOptionPane.ERROR_MESSAGE);
-            }
-        }
-        carrito.finalizarCompra();
-        inventario.guardarEnArchivo();
-        temporizador.reiniciar();
-        campoCupon.setText("");
-        
-        JOptionPane.showMessageDialog(ventanaActiva(), "Tu ticket de venta es el número: " + numeroTicket,
-                "Ticket de venta",
-            JOptionPane.INFORMATION_MESSAGE);
-        actualizarVista();
     }
 
     
     public void actualizarVista() {
 
         // Sincroniza catálogo, carrito y totales con los datos actuales de la compra.
+        sincronizarDespachoCarrito();
         // vuelve a armar las tarjetas con lo que hay en inventario
         cargarProductosEnGrilla(inventario.getListaProductos());
 
@@ -1398,13 +1387,13 @@ private JPanel crearTarjeta(Producto producto) {
         }
         boolean carritoTieneProductos = !carrito.getProductos().isEmpty();
         if (botonComprarCarrito != null) {
-            botonComprarCarrito.setEnabled(carritoTieneProductos);
+            botonComprarCarrito.setEnabled(carritoTieneProductos && idPedidoPendiente == null);
         }
         if (botonVaciarCarrito != null) {
-            botonVaciarCarrito.setEnabled(carritoTieneProductos);
+            botonVaciarCarrito.setEnabled(carritoTieneProductos && idPedidoPendiente == null);
         }
         if (botonQuitarUnidadCarrito != null) {
-            botonQuitarUnidadCarrito.setEnabled(carritoTieneProductos);
+            botonQuitarUnidadCarrito.setEnabled(carritoTieneProductos && idPedidoPendiente == null);
         }
 
         // Actualiza la tabla solo si fue creada al abrir el carrito
@@ -1421,9 +1410,12 @@ private JPanel crearTarjeta(Producto producto) {
         }
 
         double costoEnvio = calcularCostoEnvioActual();
-        if (valorSubtotalCarrito != null && valorDescuentoCarrito != null && valorIVACarrito != null) {
+        if (valorSubtotalCarrito != null && valorOfertaCarrito != null
+                && valorCuponCarrito != null && valorNetoCarrito != null && valorIVACarrito != null) {
             valorSubtotalCarrito.setText(formatearPrecio(carrito.calcularSubtotalCarrito()));
-            valorDescuentoCarrito.setText(formatearPrecio(carrito.calcularDescuento()));
+            valorOfertaCarrito.setText(formatearPrecio(carrito.calcularDescuentoOferta()));
+            valorCuponCarrito.setText(formatearPrecio(carrito.calcularDescuentoCupon()));
+            valorNetoCarrito.setText(formatearPrecio(carrito.calcularSubtotalNeto()));
             if (valorEnvioCarrito != null) {
                 boolean esDespacho = comboModalidadEntrega != null
                         && "Despacho a domicilio".equals(comboModalidadEntrega.getSelectedItem());
@@ -1436,7 +1428,7 @@ private JPanel crearTarjeta(Producto producto) {
             valorIVACarrito.setText(formatearPrecio(carrito.calcularIVA()));
         }
         if (labelTotal != null) {
-            labelTotal.setText(formatearPrecio(carrito.calcularTotal() + costoEnvio));
+            labelTotal.setText(formatearPrecio(carrito.calcularTotal()));
         }
         actualizarInfoPlazoEnvio();
         if (contenidoCarrito != null && tarjetasCarrito != null) {
@@ -1449,7 +1441,6 @@ private JPanel crearTarjeta(Producto producto) {
         if (comboRegionEnvio == null) {
             return;
         }
-        gestorEnvios.cargar();
         Object seleccionPrevia = comboRegionEnvio.getSelectedItem();
         comboRegionEnvio.removeAllItems();
         for (TarifaEnvio t : gestorEnvios.getTarifas()) {
@@ -1474,19 +1465,27 @@ private JPanel crearTarjeta(Producto producto) {
     }
 
     private double calcularCostoEnvioActual() {
-        if (carrito.getProductos().isEmpty() || comboModalidadEntrega == null
-                || !"Despacho a domicilio".equals(comboModalidadEntrega.getSelectedItem())) {
-            return 0.0;
+        sincronizarDespachoCarrito();
+        return carrito.calcularEnvio();
+    }
+
+    private void sincronizarDespachoCarrito() {
+        if (comboModalidadEntrega == null
+                || !Despacho.DESPACHO_DOMICILIO.equals(comboModalidadEntrega.getSelectedItem())) {
+            carrito.getDespacho().configurarRetiroEnTienda();
+            return;
         }
         TarifaEnvio tarifa = obtenerTarifaSeleccionada();
         if (tarifa == null) {
-            return 0.0;
+            carrito.getDespacho().configurarRetiroEnTienda();
+            return;
         }
-        double minimoGratis = gestorEnvios.getMontoMinimoGratis();
-        if (minimoGratis > 0 && carrito.calcularSubtotalNeto() >= minimoGratis) {
-            return 0.0;
-        }
-        return tarifa.getCosto();
+        Direccion direccion = new Direccion(
+                campoNombreReceptor == null ? "" : campoNombreReceptor.getText(),
+                campoDireccionEnvio == null ? "" : campoDireccionEnvio.getText(),
+                campoComunaEnvio == null ? "" : campoComunaEnvio.getText(),
+                tarifa.getRegion());
+        carrito.configurarDespacho(direccion, tarifa, gestorEnvios.getMontoMinimoGratis());
     }
 
     private void actualizarInfoPlazoEnvio() {
@@ -1582,10 +1581,14 @@ private JPanel crearTarjeta(Producto producto) {
         
     }
     
-    // muestra las compras del cliente con su estado y se actualiza sola cada 3 segundos
+    // consulta los pedidos centralizados en ADMIN y recibe los cambios de estado por socket
     private void mostrarMisPedidos() {
         if (usuario == null) {
             JOptionPane.showMessageDialog(this, "Inicia sesión para ver tus pedidos.");
+            return;
+        }
+        if (clienteSocket == null || !clienteSocket.estaConectado()) {
+            JOptionPane.showMessageDialog(this, "Conéctate al servidor ADMIN para consultar tus pedidos.");
             return;
         }
 
@@ -1595,39 +1598,91 @@ private JPanel crearTarjeta(Producto producto) {
         ventanaPedidos.setLayout(new BorderLayout(10, 10));
         ventanaPedidos.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
-        DefaultTableModel modeloPedidos = new DefaultTableModel(
-                new Object[]{"Fecha", "Productos", "Total", "Estado"}, 0) {
+        modeloMisPedidos = new DefaultTableModel(
+                new Object[]{"Ticket", "Fecha", "Productos", "Total", "Estado"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
         };
-        JTable tablaPedidos = new JTable(modeloPedidos);
+        JTable tablaPedidos = new JTable(modeloMisPedidos);
         tablaPedidos.setRowHeight(26);
-
-        // vuelve a leer las compras del cliente desde ventas.csv
-        Runnable cargarPedidos = () -> {
-            modeloPedidos.setRowCount(0);
-            for (String[] pedido : new GestorVentas().obtenerHistorialCliente(usuario.getCorreo())) {
-                modeloPedidos.addRow(pedido);
-            }
-        };
-        cargarPedidos.run();
-
-        // revisa cada 3 segundos si el admin cambio algun estado, asi no hay que recargar
-        Timer actualizador = new Timer(3000, e -> cargarPedidos.run());
-        actualizador.start();
-        ventanaPedidos.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosed(WindowEvent e) {
-                actualizador.stop();
-            }
-        });
-
-        JLabel aviso = new JLabel("  El estado se actualiza solo cuando la tienda avanza tu pedido.");
-        aviso.setForeground(TEXTO_CLARO);
+        estadoMisPedidos = new JLabel("  Cargando tus pedidos desde ADMIN...");
+        estadoMisPedidos.setForeground(TEXTO_CLARO);
         ventanaPedidos.add(new JScrollPane(tablaPedidos), BorderLayout.CENTER);
-        ventanaPedidos.add(aviso, BorderLayout.SOUTH);
+        ventanaPedidos.add(estadoMisPedidos, BorderLayout.SOUTH);
+        try {
+            clienteSocket.solicitarPedidos(usuario.getCorreo());
+        } catch (IOException ex) {
+            estadoMisPedidos.setText(ex.getMessage());
+        }
         ventanaPedidos.setVisible(true);
     }
+
+    private void actualizarPedidoEnTabla(String[] pedido) {
+        if (modeloMisPedidos == null || pedido.length != 5) {
+            return;
+        }
+        for (int fila = 0; fila < modeloMisPedidos.getRowCount(); fila++) {
+            if (pedido[0].equals(modeloMisPedidos.getValueAt(fila, 0))) {
+                for (int columna = 1; columna < pedido.length; columna++) {
+                    modeloMisPedidos.setValueAt(pedido[columna], fila, columna);
+                }
+                return;
+            }
+        }
+        modeloMisPedidos.addRow(pedido);
+    }
+
+    private void completarCompra(String idSolicitud, String[] recibo) {
+        if (!idSolicitud.equals(idPedidoPendiente) || recibo.length != 10) {
+            return;
+        }
+        String codigoCupon = carrito.getCupon() == null ? "" : carrito.getCupon().getCodigo();
+        idPedidoPendiente = null;
+        carrito.finalizarCompra();
+        temporizador.reiniciar();
+        if (campoCupon != null) {
+            campoCupon.setText("");
+        }
+        if (campoNombreReceptor != null) {
+            campoNombreReceptor.setText("");
+            campoDireccionEnvio.setText("");
+            campoComunaEnvio.setText("");
+        }
+        if (comboModalidadEntrega != null) {
+            comboModalidadEntrega.setSelectedItem(Despacho.RETIRO_TIENDA);
+        }
+        actualizarVista();
+
+        double subtotal = Double.parseDouble(recibo[1]);
+        double descuentoOferta = Double.parseDouble(recibo[2]);
+        double descuentoCupon = Double.parseDouble(recibo[3]);
+        double envio = Double.parseDouble(recibo[4]);
+        double iva = Double.parseDouble(recibo[5]);
+        double total = Double.parseDouble(recibo[6]);
+        String comprobante = "Pedido: " + recibo[0]
+                + "\nEstado: " + EstadoPedido.PENDIENTE.getTexto()
+                + "\nSubtotal: " + formatearPrecio(subtotal)
+                + "\nDescuento por oferta: -" + formatearPrecio(descuentoOferta)
+                + (codigoCupon.isEmpty() ? "" : "\nCupón " + codigoCupon
+                        + ": -" + formatearPrecio(descuentoCupon))
+                + "\nSubtotal neto: " + formatearPrecio(subtotal - descuentoOferta - descuentoCupon)
+                + "\nEnvío: " + formatearPrecio(envio)
+                + "\nIVA (19%): " + formatearPrecio(iva)
+                + "\nTotal: " + formatearPrecio(total)
+                + "\nEntrega: " + recibo[7]
+                + "\nDirección: " + recibo[8]
+                + "\nFecha estimada: " + recibo[9];
+        if (usuario != null && clienteSocket != null) {
+            try {
+                clienteSocket.solicitarPedidos(usuario.getCorreo());
+            } catch (IOException ex) {
+                System.err.println("No se pudo actualizar la lista de pedidos: " + ex.getMessage());
+            }
+        }
+        JOptionPane.showMessageDialog(ventanaActiva(), comprobante, "Compra confirmada",
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
     private void aplicarCupon() {
         if (carrito.getProductos().isEmpty()) {
             JOptionPane.showMessageDialog(ventanaActiva(), "Agrega productos antes de aplicar un cupón.",
@@ -1635,28 +1690,23 @@ private JPanel crearTarjeta(Producto producto) {
             return;
         }
 
-        try {
-            String codigo = campoCupon.getText().trim();
-            Cupon cupon = new GestorCupones().buscar(codigo);
-            String motivo = carrito.aplicarCupon(cupon);
-            if (motivo != null) {
-                Cupon cuponActual = carrito.getCupon();
-                campoCupon.setText(cuponActual == null ? "" : cuponActual.getCodigo());
-                JOptionPane.showMessageDialog(ventanaActiva(), motivo, "Cupón no disponible",
-                        JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-
-            campoCupon.setText(cupon.getCodigo());
-            actualizarVista();
-            JOptionPane.showMessageDialog(ventanaActiva(),
-                    "Cupón aplicado. Ahorras "
-                            + formatearPrecio(carrito.calcularDescuento()) + ".",
-                    "Descuento aplicado", JOptionPane.INFORMATION_MESSAGE);
-        } catch (IOException ex) {
-            JOptionPane.showMessageDialog(ventanaActiva(), "No se pudieron cargar los cupones: " + ex.getMessage(),
-                    "Error al cargar cupones", JOptionPane.ERROR_MESSAGE);
+        String codigo = campoCupon.getText().trim();
+        Cupon cupon = gestorCupones.buscar(codigo);
+        String motivo = carrito.aplicarCupon(cupon);
+        if (motivo != null) {
+            Cupon cuponActual = carrito.getCupon();
+            campoCupon.setText(cuponActual == null ? "" : cuponActual.getCodigo());
+            JOptionPane.showMessageDialog(ventanaActiva(), motivo, "Cupón no disponible",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
         }
+
+        campoCupon.setText(cupon.getCodigo());
+        actualizarVista();
+        JOptionPane.showMessageDialog(ventanaActiva(),
+                "Cupón aplicado. Ahorras "
+                        + formatearPrecio(carrito.calcularDescuentoCupon()) + ".",
+                "Descuento aplicado", JOptionPane.INFORMATION_MESSAGE);
     
     }
 
@@ -1690,13 +1740,39 @@ private JPanel crearTarjeta(Producto producto) {
             @Override
             public void alActualizarProducto(Producto producto) {
                 SwingUtilities.invokeLater(() -> {
-                    int stockAnterior = inventario.aplicarActualizacionRemota(producto);
+                    int reservado = carrito.getCantidad(producto.getId());
+                    Producto disponible = new Producto(producto.getId(), producto.getNombre(),
+                            producto.getPrecio(), Math.max(0, producto.getStock() - reservado),
+                            producto.getCategoria());
+                    int stockAnterior = inventario.aplicarActualizacionRemota(disponible);
                     actualizarVista();
-                    if (!sincronizacionInicial && stockAnterior == 0 && producto.getStock() > 0) {
+                    if (!sincronizacionInicial && stockAnterior == 0 && disponible.getStock() > 0) {
                         JOptionPane.showMessageDialog(VentanaUsuario.this,
-                                "Hay stock disponible de " + producto.getNombre() + ".",
+                                "Hay stock disponible de " + disponible.getNombre() + ".",
                                 "Reposición disponible", JOptionPane.INFORMATION_MESSAGE);
                     }
+                });
+            }
+
+            @Override
+            public void alActualizarOfertas(java.util.List<Oferta> ofertas) {
+                SwingUtilities.invokeLater(() -> {
+                    gestorOfertas.reemplazarTodas(ofertas);
+                    actualizarVista();
+                });
+            }
+
+            @Override
+            public void alActualizarCupones(java.util.List<Cupon> cupones) {
+                SwingUtilities.invokeLater(() -> gestorCupones.reemplazarTodos(cupones));
+            }
+
+            @Override
+            public void alActualizarEnvios(java.util.List<TarifaEnvio> tarifas, double minimoGratis) {
+                SwingUtilities.invokeLater(() -> {
+                    gestorEnvios.reemplazarConfiguracion(tarifas, minimoGratis);
+                    recargarRegionesEnvio();
+                    actualizarVista();
                 });
             }
 
@@ -1764,6 +1840,60 @@ private JPanel crearTarjeta(Producto producto) {
                         }
                         if (campoPreguntaProducto != null) {
                             campoPreguntaProducto.setEnabled(true);
+                        }
+                    }
+                });
+            }
+
+            @Override
+            public void alPedidoRegistrado(String idSolicitud, String[] comprobante) {
+                SwingUtilities.invokeLater(() -> completarCompra(idSolicitud, comprobante));
+            }
+
+            @Override
+            public void alErrorPedido(String idSolicitud, String error) {
+                SwingUtilities.invokeLater(() -> {
+                    if (!idSolicitud.equals(idPedidoPendiente)) {
+                        return;
+                    }
+                    idPedidoPendiente = null;
+                    if (botonComprarCarrito != null) {
+                        botonComprarCarrito.setEnabled(!carrito.getProductos().isEmpty());
+                    }
+                    actualizarVista();
+                    JOptionPane.showMessageDialog(VentanaUsuario.this, error,
+                            "No se pudo registrar el pedido", JOptionPane.WARNING_MESSAGE);
+                });
+            }
+
+            @Override
+            public void alPedidoCliente(String[] pedido) {
+                SwingUtilities.invokeLater(() -> actualizarPedidoEnTabla(pedido));
+            }
+
+            @Override
+            public void alPedidosClienteCargados() {
+                SwingUtilities.invokeLater(() -> {
+                    if (estadoMisPedidos != null) {
+                        estadoMisPedidos.setText(modeloMisPedidos.getRowCount() == 0
+                                ? "No tienes pedidos registrados." : "Tus pedidos se sincronizan con ADMIN.");
+                    }
+                });
+            }
+
+            @Override
+            public void alEstadoPedido(String ticket, String estado) {
+                SwingUtilities.invokeLater(() -> {
+                    if (modeloMisPedidos == null) {
+                        return;
+                    }
+                    for (int fila = 0; fila < modeloMisPedidos.getRowCount(); fila++) {
+                        if (ticket.equals(modeloMisPedidos.getValueAt(fila, 0))) {
+                            modeloMisPedidos.setValueAt(estado, fila, 4);
+                            if (estadoMisPedidos != null) {
+                                estadoMisPedidos.setText("El pedido " + ticket + " cambió a " + estado + ".");
+                            }
+                            break;
                         }
                     }
                 });

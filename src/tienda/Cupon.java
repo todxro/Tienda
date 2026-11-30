@@ -17,7 +17,15 @@ public class Cupon {
 
     public Cupon(String codigo, String tipo, double valor, LocalDate fechaVencimiento,
             int usosMaximos, int usosRealizados) {
-        this.codigo = codigo.toUpperCase();
+        if (codigo == null || !codigo.trim().matches("[A-Za-z0-9_-]+")
+                || (!PORCENTAJE.equals(tipo) && !MONTO.equals(tipo))
+                || !Double.isFinite(valor) || valor <= 0
+                || (PORCENTAJE.equals(tipo) && valor > 100)
+                || fechaVencimiento == null || usosMaximos <= 0
+                || usosRealizados < 0 || usosRealizados > usosMaximos) {
+            throw new IllegalArgumentException("Los datos del cupón no son válidos.");
+        }
+        this.codigo = codigo.trim().toUpperCase(java.util.Locale.ROOT);
         this.tipo = tipo;
         this.valor = valor;
         this.fechaVencimiento = fechaVencimiento;
@@ -51,7 +59,7 @@ public class Cupon {
 
     // el cupon sirve hasta el mismo dia de vencimiento
     public boolean estaVigente() {
-        return !LocalDate.now().isAfter(fechaVencimiento);
+        return fechaVencimiento != null && !LocalDate.now().isAfter(fechaVencimiento);
     }
 
     public boolean tieneUsosDisponibles() {
@@ -83,6 +91,12 @@ public class Cupon {
     // se llama cuando se confirma una compra con este cupon
     public void registrarUso() {
         usosRealizados++;
+    }
+
+    public void revertirUso() {
+        if (usosRealizados > 0) {
+            usosRealizados--;
+        }
     }
 
     // linea para guardar el cupon en cupones.csv

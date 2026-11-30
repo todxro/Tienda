@@ -175,15 +175,11 @@ public class Inventario {
             actual.setStock(recibido.getStock());
             actual.setCategoria(recibido.getCategoria());
         }
-        guardarEnArchivo();
         return stockAnterior;
     }
 
     public synchronized boolean eliminarProductoRemoto(String id) {
         boolean eliminado = listaProductos.removeIf(producto -> producto.getId().equalsIgnoreCase(id));
-        if (eliminado) {
-            guardarEnArchivo();
-        }
         return eliminado;
     }
 

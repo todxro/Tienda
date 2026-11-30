@@ -9,6 +9,9 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 // Cliente que recibe las actualizaciones de catálogo publicadas por ADMIN.
@@ -20,12 +23,25 @@ public final class ClienteTiendaSocket implements AutoCloseable {
         void alDesconectar(IOException error);
         default void alRespuestaIA(String idConsulta, String respuesta) {}
         default void alErrorIA(String idConsulta, String error) {}
+        default void alActualizarOfertas(List<Oferta> ofertas) {}
+        default void alActualizarCupones(List<Cupon> cupones) {}
+        default void alActualizarEnvios(List<TarifaEnvio> tarifas, double montoMinimoGratis) {}
+        default void alPedidoRegistrado(String idSolicitud, String[] comprobante) {}
+        default void alErrorPedido(String idSolicitud, String error) {}
+        default void alPedidoCliente(String[] pedido) {}
+        default void alPedidosClienteCargados() {}
+        default void alEstadoPedido(String ticket, String estado) {}
     }
 
     private final Escucha escucha;
     private volatile boolean cerrado;
     private Socket socket;
     private PrintWriter salida;
+    private volatile boolean conectado;
+    private final List<Oferta> ofertasRecibidas = new ArrayList<>();
+    private final List<Cupon> cuponesRecibidos = new ArrayList<>();
+    private final List<TarifaEnvio> tarifasRecibidas = new ArrayList<>();
+    private double montoMinimoGratisRecibido;
 
     public ClienteTiendaSocket(Escucha escucha) {
         if (escucha == null) {
@@ -78,6 +94,48 @@ public final class ClienteTiendaSocket implements AutoCloseable {
         return idConsulta;
     }
 
+    public boolean estaConectado() {
+        return conectado && !cerrado;
+    }
+
+    public synchronized String registrarPedido(String nombre, String rut, String correo,
+                                               Map<String, Integer> productos, String cupon,
+                                               String modalidad, String nombreReceptor, String calle,
+                                               String comuna, String region) throws IOException {
+        if (!estaConectado() || salida == null) {
+            throw new IOException("No hay conexión con el servidor ADMIN para registrar el pedido.");
+        }
+        StringBuilder items = new StringBuilder();
+        for (Map.Entry<String, Integer> producto : productos.entrySet()) {
+            if (items.length() > 0) {
+                items.append(';');
+            }
+            items.append(producto.getKey()).append(':').append(producto.getValue());
+        }
+        String idSolicitud = UUID.randomUUID().toString();
+        String[] campos = { idSolicitud, nombre, rut, correo, items.toString(), cupon, modalidad,
+                nombreReceptor, calle, comuna, region };
+        StringBuilder mensaje = new StringBuilder("ORDER");
+        for (String campo : campos) {
+            mensaje.append('|').append(codificar(campo == null ? "" : campo));
+        }
+        salida.println(mensaje);
+        if (salida.checkError()) {
+            throw new IOException("No se pudo enviar el pedido al servidor ADMIN.");
+        }
+        return idSolicitud;
+    }
+
+    public synchronized void solicitarPedidos(String correo) throws IOException {
+        if (!estaConectado() || salida == null) {
+            throw new IOException("No hay conexión con el servidor ADMIN.");
+        }
+        salida.println("MY_ORDERS|" + codificar(correo == null ? "" : correo));
+        if (salida.checkError()) {
+            throw new IOException("No se pudieron solicitar los pedidos al servidor ADMIN.");
+        }
+    }
+
     private void escuchar() {
         try (BufferedReader entrada = new BufferedReader(new InputStreamReader(
                 socket.getInputStream(), StandardCharsets.UTF_8))) {
@@ -98,11 +156,78 @@ public final class ClienteTiendaSocket implements AutoCloseable {
 
     private void procesarMensaje(String mensaje) throws IOException {
         if ("READY".equals(mensaje)) {
+            conectado = true;
             escucha.alConectar();
             return;
         }
 
         String[] campos = mensaje.split("\\|", -1);
+        if ("OFFERS_BEGIN".equals(mensaje)) {
+            ofertasRecibidas.clear();
+            return;
+        }
+        if (campos.length == 2 && "OFFER".equals(campos[0])) {
+            ofertasRecibidas.add(Oferta.desdeCSV(decodificar(campos[1])));
+            return;
+        }
+        if ("OFFERS_END".equals(mensaje)) {
+            escucha.alActualizarOfertas(new ArrayList<>(ofertasRecibidas));
+            return;
+        }
+        if ("COUPONS_BEGIN".equals(mensaje)) {
+            cuponesRecibidos.clear();
+            return;
+        }
+        if (campos.length == 2 && "COUPON".equals(campos[0])) {
+            cuponesRecibidos.add(cuponDesdeCSV(decodificar(campos[1])));
+            return;
+        }
+        if ("COUPONS_END".equals(mensaje)) {
+            escucha.alActualizarCupones(new ArrayList<>(cuponesRecibidos));
+            return;
+        }
+        if (campos.length == 2 && "SHIPPING_BEGIN".equals(campos[0])) {
+            tarifasRecibidas.clear();
+            montoMinimoGratisRecibido = Double.parseDouble(campos[1]);
+            return;
+        }
+        if (campos.length == 4 && "TARIFF".equals(campos[0])) {
+            tarifasRecibidas.add(new TarifaEnvio(decodificar(campos[1]),
+                    Double.parseDouble(campos[2]), Integer.parseInt(campos[3])));
+            return;
+        }
+        if ("SHIPPING_END".equals(mensaje)) {
+            escucha.alActualizarEnvios(new ArrayList<>(tarifasRecibidas), montoMinimoGratisRecibido);
+            return;
+        }
+        if (campos.length == 12 && "ORDER_OK".equals(campos[0])) {
+            String[] comprobante = new String[10];
+            for (int i = 0; i < comprobante.length; i++) {
+                comprobante[i] = decodificar(campos[i + 2]);
+            }
+            escucha.alPedidoRegistrado(decodificar(campos[1]), comprobante);
+            return;
+        }
+        if (campos.length == 3 && "ORDER_ERROR".equals(campos[0])) {
+            escucha.alErrorPedido(decodificar(campos[1]), decodificar(campos[2]));
+            return;
+        }
+        if (campos.length == 6 && "MY_ORDER".equals(campos[0])) {
+            String[] pedido = new String[5];
+            for (int i = 0; i < pedido.length; i++) {
+                pedido[i] = decodificar(campos[i + 1]);
+            }
+            escucha.alPedidoCliente(pedido);
+            return;
+        }
+        if ("MY_ORDERS_DONE".equals(mensaje)) {
+            escucha.alPedidosClienteCargados();
+            return;
+        }
+        if (campos.length == 3 && "ORDER_STATUS".equals(campos[0])) {
+            escucha.alEstadoPedido(decodificar(campos[1]), decodificar(campos[2]));
+            return;
+        }
         if (campos.length == 3 && "AI_RESPONSE".equals(campos[0])) {
             escucha.alRespuestaIA(decodificar(campos[1]), decodificar(campos[2]));
             return;
@@ -135,6 +260,16 @@ public final class ClienteTiendaSocket implements AutoCloseable {
         throw new IOException("El servidor envió un mensaje no reconocido.");
     }
 
+    private Cupon cuponDesdeCSV(String linea) {
+        String[] campos = linea.split(",", -1);
+        if (campos.length != 6) {
+            throw new IllegalArgumentException("El servidor envió un cupón no válido.");
+        }
+        return new Cupon(campos[0], campos[1], Double.parseDouble(campos[2]),
+                java.time.LocalDate.parse(campos[3]), Integer.parseInt(campos[4]),
+                Integer.parseInt(campos[5]));
+    }
+
     private static String decodificar(String valor) {
         return new String(Base64.getUrlDecoder().decode(valor), StandardCharsets.UTF_8);
     }
@@ -147,6 +282,7 @@ public final class ClienteTiendaSocket implements AutoCloseable {
     @Override
     public synchronized void close() {
         cerrado = true;
+        conectado = false;
         if (socket != null) {
             try {
                 socket.close();

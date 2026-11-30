@@ -26,7 +26,7 @@ public class GestorVentas {
     private static final String RUTA_ARCHIVO = "ventas.csv";
     private static final String ENCABEZADO = "numeroTicket,fecha,rutCliente,nombreCliente,correoCliente,"
             + "detalleProductos,subtotal,iva,total,cupon,descuento,estado,costoEnvio,"
-            + "modalidadEntrega,direccionEntrega,itemsInventario";
+            + "modalidadEntrega,direccionEntrega,itemsInventario,descuentoOferta,descuentoCupon";
     private static final Object BLOQUEO_ARCHIVO = new Object();
 
     public String guardarVenta(Venta venta) throws IOException {
@@ -113,8 +113,9 @@ public class GestorVentas {
                 if (datos.length >= 9 && datos[4].equalsIgnoreCase(correoCliente)) {
                 
                     String[] completa = completarCamposVenta(datos); // las ventas antiguas se completan para leer el estado en la columna 11
-                    historial.add(new String[]{completa[1], completa[5], "$" + completa[8],
-                            EstadoPedido.desdeTexto(completa[11]).getTexto()});                }
+                    historial.add(new String[]{completa[0], completa[1], completa[5], "$" + completa[8],
+                            EstadoPedido.desdeTexto(completa[11]).getTexto()});
+                }
             }
         } catch (IOException e) {
             System.out.println("Error al leer historial: " + e.getMessage());
@@ -125,34 +126,68 @@ public class GestorVentas {
     }
 
     public ArrayList<String[]> obtenerTodasLasVentas() throws IOException {
-        // Lee las filas completas para mostrarlas en la vista de administración.
         ArrayList<String[]> ventas = new ArrayList<>();
         File archivo = new File(RUTA_ARCHIVO);
-
         if (!archivo.exists()) {
             return ventas;
         }
-
         try (BufferedReader lector = new BufferedReader(new FileReader(archivo))) {
             String linea;
             int numeroLinea = 0;
-
             while ((linea = lector.readLine()) != null) {
                 numeroLinea++;
                 if (numeroLinea == 1 || linea.trim().isEmpty()) {
                     continue;
                 }
-
                 String[] datos = parsearLineaCSV(linea);
                 if (datos.length < 9) {
                     throw new IOException("La venta en la línea " + numeroLinea + " está incompleta.");
                 }
-                // las ventas antiguas no tienen cupon, descuento ni estado
                 ventas.add(completarCamposVenta(datos));
+            }
         }
-    }
         return ventas;
-    
+    }
+
+    public String obtenerCorreoCliente(String ticket, String fecha) throws IOException {
+        File archivo = new File(RUTA_ARCHIVO);
+        if (!archivo.exists()) {
+            return "";
+        }
+        try (BufferedReader lector = new BufferedReader(new FileReader(archivo))) {
+            String linea;
+            boolean primeraLinea = true;
+            while ((linea = lector.readLine()) != null) {
+                if (primeraLinea) {
+                    primeraLinea = false;
+                    continue;
+                }
+                String[] datos = parsearLineaCSV(linea);
+                if (datos.length >= 9 && datos[0].equals(ticket) && datos[1].equals(fecha)) {
+                    return datos[4];
+                }
+            }
+        }
+        return "";
+    }
+
+    public boolean eliminarVenta(String ticket, String fecha) throws IOException {
+        synchronized (BLOQUEO_ARCHIVO) {
+            File archivo = new File(RUTA_ARCHIVO);
+            if (!archivo.exists()) {
+                return false;
+            }
+            List<String> lineas = Files.readAllLines(archivo.toPath(), StandardCharsets.UTF_8);
+            for (int i = 1; i < lineas.size(); i++) {
+                String[] datos = parsearLineaCSV(lineas.get(i));
+                if (datos.length >= 2 && datos[0].equals(ticket) && datos[1].equals(fecha)) {
+                    lineas.remove(i);
+                    guardarLineasVentas(lineas);
+                    return true;
+                }
+            }
+            return false;
+        }
     }
     
     // Avanza un paso el estado del pedido, o null si no se encontró o ya es terminal.
@@ -342,7 +377,7 @@ public class GestorVentas {
         return campos.toArray(new String[0]);
     }
     private String[] completarCamposVenta(String[] datos) {
-        String[] completa = new String[16];
+        String[] completa = new String[18];
         for (int i = 0; i < completa.length; i++) {
             completa[i] = i < datos.length ? datos[i] : "";
         }
@@ -357,6 +392,12 @@ public class GestorVentas {
         }
         if (completa[14].isEmpty()) {
             completa[14] = "Retiro en local";
+        }
+        if (completa[16].isEmpty()) {
+            completa[16] = "0";
+        }
+        if (completa[17].isEmpty()) {
+            completa[17] = "0";
         }
         return completa;
     }

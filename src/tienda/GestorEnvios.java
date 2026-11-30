@@ -90,6 +90,12 @@ public class GestorEnvios {
         return new ArrayList<>(tarifas);
     }
 
+    public synchronized void reemplazarConfiguracion(List<TarifaEnvio> nuevasTarifas, double minimoGratis) {
+        tarifas.clear();
+        tarifas.addAll(nuevasTarifas);
+        montoMinimoGratis = Math.max(0, minimoGratis);
+    }
+
     public TarifaEnvio buscarPorRegion(String region) {
         if (region == null) {
             return null;

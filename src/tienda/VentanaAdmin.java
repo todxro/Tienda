@@ -40,6 +40,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
@@ -81,10 +82,12 @@ public class VentanaAdmin extends JFrame {
     private final JPanel panelVistas;
     private final DefaultTableModel modeloVentas;
     private final DefaultTableModel modeloCupones;
+    private final DefaultTableModel modeloOfertas;
     private final GestorEnvios gestorEnvios;
     private final DefaultTableModel modeloTarifas;
     private final JTextField txtMontoMinimoGratis;
     private final ServidorTiendaSocket servidorSocket;
+    private JTable tablaPedidosActiva;
 
     public VentanaAdmin() {
         inventario = new Inventario();
@@ -155,39 +158,32 @@ public class VentanaAdmin extends JFrame {
         // Las vistas de stock y ventas comparten el espacio central de la ventana.
         modeloVentas = new DefaultTableModel(
                 new Object[] { "Ticket", "Fecha", "RUT", "Cliente", "Correo", "Productos",
-                        "Subtotal", "Envío", "IVA", "Total", "Cupon", "Descuento",
-                        "Modalidad", "Dirección", "Estado" }, 0) {
+                        "Subtotal", "Envío", "IVA", "Total", "Cupón", "Descuento",
+                        "Desc. oferta", "Desc. cupón", "Modalidad", "Dirección", "Estado" }, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
-        JTable tablaVentas = new JTable(modeloVentas);
-        TableRowSorter<DefaultTableModel> ordenadorVentas = new TableRowSorter<>(modeloVentas);
-        tablaVentas.setRowSorter(ordenadorVentas);        
-        tablaVentas.setRowHeight(28);
-        tablaVentas.getTableHeader().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-        tablaVentas.getTableHeader().setBackground(AZUL_MARINO);
-        tablaVentas.getTableHeader().setForeground(MARFIL);
-        tablaVentas.setBackground(SUPERFICIE);
-        tablaVentas.setForeground(TEXTO_CLARO);
-        tablaVentas.setSelectionBackground(DORADO);
-        tablaVentas.setSelectionForeground(TEXTO);
-        tablaVentas.setGridColor(AZUL);
-        JScrollPane scrollVentas = new JScrollPane(tablaVentas);
-        scrollVentas.getViewport().setBackground(SUPERFICIE);
+        JTabbedPane pestañasPedidos = new JTabbedPane();
+        pestañasPedidos.addTab("Todos", crearTablaPedidos(null));
+        for (EstadoPedido estado : EstadoPedido.values()) {
+            pestañasPedidos.addTab(estado.getTexto(), crearTablaPedidos(estado));
+        }
+        tablaPedidosActiva = obtenerTablaPedidos(pestañasPedidos);
+        pestañasPedidos.addChangeListener(e -> tablaPedidosActiva = obtenerTablaPedidos(pestañasPedidos));
         JPanel panelVentas = new JPanel(new BorderLayout(12, 12));
         panelVentas.setBackground(FONDO);
         panelVentas.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         panelVentas.add(crearEncabezado("Ventas", "Consulta el historial de ventas de la tienda."),
         BorderLayout.NORTH);
-        panelVentas.add(scrollVentas, BorderLayout.CENTER);
+        panelVentas.add(pestañasPedidos, BorderLayout.CENTER);
         JButton btnAvanzarEstado = new JButton("Avanzar estado");
         estilizarBotonStock(btnAvanzarEstado);
-        btnAvanzarEstado.addActionListener(e -> avanzarEstadoSeleccionado(tablaVentas));
+        btnAvanzarEstado.addActionListener(e -> avanzarEstadoSeleccionado(tablaPedidosActiva));
         JButton btnCancelarPedido = new JButton("Cancelar pedido");
         estilizarBotonStock(btnCancelarPedido);
-        btnCancelarPedido.addActionListener(e -> cancelarPedidoSeleccionado(tablaVentas));
+        btnCancelarPedido.addActionListener(e -> cancelarPedidoSeleccionado(tablaPedidosActiva));
         JPanel barraVentas = new JPanel(new BorderLayout());
         barraVentas.setBackground(FONDO);
         JPanel accionesPedido = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -196,28 +192,6 @@ public class VentanaAdmin extends JFrame {
         accionesPedido.add(btnCancelarPedido);
         barraVentas.add(accionesPedido, BorderLayout.EAST);
         
-        // filtro para ver solo los pedidos de un estado
-        JComboBox<String> filtroEstado = new JComboBox<>();
-        filtroEstado.addItem("Todos");
-        for (EstadoPedido estado : EstadoPedido.values()) {
-            filtroEstado.addItem(estado.getTexto());
-        }
-        filtroEstado.addActionListener(e -> {
-            String elegido = (String) filtroEstado.getSelectedItem();
-            if (elegido.equals("Todos")) {
-                ordenadorVentas.setRowFilter(null);
-            } else {
-                // ^ y $ hacen que el estado coincida completo, columna 11 es Estado
-                ordenadorVentas.setRowFilter(RowFilter.regexFilter("^" + elegido + "$", 14));
-            }
-        });
-        JLabel etiquetaFiltro = new JLabel("Filtrar por estado:");
-        etiquetaFiltro.setForeground(TEXTO);
-        JPanel panelFiltro = new JPanel();
-        panelFiltro.setBackground(FONDO);
-        panelFiltro.add(etiquetaFiltro);
-        panelFiltro.add(filtroEstado);
-        barraVentas.add(panelFiltro, BorderLayout.WEST);
         panelVentas.add(barraVentas, BorderLayout.SOUTH);
  
         modeloCupones = new DefaultTableModel(
@@ -255,6 +229,44 @@ public class VentanaAdmin extends JFrame {
         panelCupones.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         panelCupones.add(encabezadoCupones, BorderLayout.NORTH);
         panelCupones.add(scrollCupones, BorderLayout.CENTER);
+
+        modeloOfertas = new DefaultTableModel(
+                new Object[] { "Objetivo", "Producto / categoría", "Tipo de oferta",
+                        "Valor", "Desde", "Hasta" }, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        JTable tablaOfertas = new JTable(modeloOfertas);
+        tablaOfertas.setAutoCreateRowSorter(true);
+        tablaOfertas.setRowHeight(28);
+        tablaOfertas.getTableHeader().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        tablaOfertas.getTableHeader().setBackground(AZUL_MARINO);
+        tablaOfertas.getTableHeader().setForeground(MARFIL);
+        tablaOfertas.setBackground(SUPERFICIE);
+        tablaOfertas.setForeground(TEXTO_CLARO);
+        tablaOfertas.setSelectionBackground(DORADO);
+        tablaOfertas.setSelectionForeground(TEXTO);
+        tablaOfertas.setGridColor(AZUL);
+        JPanel encabezadoOfertas = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        encabezadoOfertas.setBackground(FONDO);
+        JButton btnNuevaOferta = new JButton("Crear oferta temporal");
+        JButton btnEliminarOferta = new JButton("Eliminar oferta");
+        estilizarBotonStock(btnNuevaOferta);
+        estilizarBotonStock(btnEliminarOferta);
+        btnNuevaOferta.addActionListener(e -> agregarOferta());
+        btnEliminarOferta.addActionListener(e -> eliminarOferta(tablaOfertas));
+        encabezadoOfertas.add(btnNuevaOferta);
+        encabezadoOfertas.add(btnEliminarOferta);
+        JPanel panelOfertas = new JPanel(new BorderLayout(12, 12));
+        panelOfertas.setBackground(FONDO);
+        panelOfertas.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        panelOfertas.add(crearEncabezado("Ofertas temporales",
+                "Define precios de oferta por producto o descuentos para una categoría completa."),
+                BorderLayout.NORTH);
+        panelOfertas.add(new JScrollPane(tablaOfertas), BorderLayout.CENTER);
+        panelOfertas.add(encabezadoOfertas, BorderLayout.SOUTH);
         modeloTarifas = new DefaultTableModel(
                 new Object[] { "Región / Zona", "Costo envío ($)", "Plazo estimado (días hábiles)" }, 0) {
             @Override
@@ -316,6 +328,7 @@ public class VentanaAdmin extends JFrame {
                     throw new IllegalArgumentException();
                 }
                 gestorEnvios.guardarOActualizarTarifa(region, costo, dias);
+                servidorSocket.publicarPromociones();
                 mostrarEnvios();
                 txtRegion.setText("");
                 txtCostoEnvio.setText("");
@@ -335,6 +348,7 @@ public class VentanaAdmin extends JFrame {
             }
             int m = tablaTarifas.convertRowIndexToModel(fila);
             gestorEnvios.eliminarTarifa(modeloTarifas.getValueAt(m, 0).toString());
+            servidorSocket.publicarPromociones();
             mostrarEnvios();
         });
 
@@ -345,6 +359,7 @@ public class VentanaAdmin extends JFrame {
                     throw new IllegalArgumentException();
                 }
                 gestorEnvios.setMontoMinimoGratis(minimo);
+                servidorSocket.publicarPromociones();
                 JOptionPane.showMessageDialog(this,
                         "Envío gratis configurado para compras desde $" + Math.round(minimo),
                         "Configuración guardada", JOptionPane.INFORMATION_MESSAGE);
@@ -369,6 +384,7 @@ public class VentanaAdmin extends JFrame {
         panelVistas.add(panelStock, "stock");
         panelVistas.add(panelVentas, "ventas");
         panelVistas.add(panelCupones, "cupones");
+        panelVistas.add(panelOfertas, "ofertas");
         panelVistas.add(panelEnvios, "envios");
         JLabel tituloAdmin = new JLabel("<html>TIENDA<br><b>ADMINISTRACIÓN</b></html>");
         tituloAdmin.setFont(new Font("SansSerif", Font.PLAIN, 18));
@@ -377,6 +393,7 @@ public class VentanaAdmin extends JFrame {
         JButton btnStock = new JButton("Stock");
         JButton btnVentas = new JButton("Ventas");
         JButton btnCupones = new JButton("Cupones");
+        JButton btnOfertas = new JButton("Ofertas");
         JButton btnEnvios = new JButton("Envíos");
         JButton btnTiempo = new JButton("Tiempo de caja");
         agregarBoton(panelControles, btnTiempo, 9);
@@ -401,6 +418,7 @@ public class VentanaAdmin extends JFrame {
         estilizarBotonNavegacion(btnStock);
         estilizarBotonNavegacion(btnVentas);
         estilizarBotonNavegacion(btnCupones);
+        estilizarBotonNavegacion(btnOfertas);
         estilizarBotonNavegacion(btnEnvios);
         JPanel accionesNavegacion = new JPanel();
         accionesNavegacion.setLayout(new BoxLayout(accionesNavegacion, BoxLayout.Y_AXIS));
@@ -410,6 +428,8 @@ public class VentanaAdmin extends JFrame {
         accionesNavegacion.add(btnVentas);
         accionesNavegacion.add(Box.createVerticalStrut(8));
         accionesNavegacion.add(btnCupones);
+        accionesNavegacion.add(Box.createVerticalStrut(8));
+        accionesNavegacion.add(btnOfertas);
         accionesNavegacion.add(Box.createVerticalStrut(8));
         accionesNavegacion.add(btnEnvios);
         barraNavegacion.add(tituloAdmin, BorderLayout.NORTH);
@@ -421,6 +441,7 @@ public class VentanaAdmin extends JFrame {
         });
         btnVentas.addActionListener(e -> mostrarVentas());
         btnCupones.addActionListener(e -> mostrarCupones());
+        btnOfertas.addActionListener(e -> mostrarOfertas());
         btnEnvios.addActionListener(e -> mostrarEnvios());
         add(barraNavegacion, BorderLayout.WEST);
         add(panelVistas, BorderLayout.CENTER);
@@ -504,7 +525,7 @@ public class VentanaAdmin extends JFrame {
                         venta[0], venta[1], venta[2], venta[3], venta[4], venta[5],
                         "$" + venta[6], "$" + venta[12], "$" + venta[7], "$" + venta[8],
                         venta[9], venta[9].isEmpty() ? "" : "$" + venta[10],
-                        venta[13], venta[14],
+                        "$" + venta[16], "$" + venta[17], venta[13], venta[14],
                         EstadoPedido.desdeTexto(venta[11]).getTexto()
                 });
             }
@@ -515,6 +536,33 @@ public class VentanaAdmin extends JFrame {
         }
  
         disenoVistas.show(panelVistas, "ventas");
+    }
+
+    private JScrollPane crearTablaPedidos(EstadoPedido filtro) {
+        JTable tabla = new JTable(modeloVentas);
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(modeloVentas);
+        tabla.setRowSorter(sorter);
+        if (filtro != null) {
+            sorter.setRowFilter(RowFilter.regexFilter(
+                    "(?i)^" + java.util.regex.Pattern.quote(filtro.getTexto()) + "$", 16));
+        }
+        tabla.setRowHeight(28);
+        tabla.getTableHeader().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+        tabla.getTableHeader().setBackground(AZUL_MARINO);
+        tabla.getTableHeader().setForeground(MARFIL);
+        tabla.setBackground(SUPERFICIE);
+        tabla.setForeground(TEXTO_CLARO);
+        tabla.setSelectionBackground(DORADO);
+        tabla.setSelectionForeground(TEXTO);
+        tabla.setGridColor(AZUL);
+        JScrollPane scroll = new JScrollPane(tabla);
+        scroll.getViewport().setBackground(SUPERFICIE);
+        return scroll;
+    }
+
+    private JTable obtenerTablaPedidos(JTabbedPane pestañas) {
+        JScrollPane scroll = (JScrollPane) pestañas.getSelectedComponent();
+        return (JTable) scroll.getViewport().getView();
     }
  
     // pasa el pedido seleccionado al siguiente estado y recarga la tabla
@@ -539,6 +587,7 @@ public class VentanaAdmin extends JFrame {
                         JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
+            servidorSocket.notificarEstadoPedido(ticket, fecha, nuevo);
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "No se pudo actualizar el estado: " + ex.getMessage(),
                     "Error al actualizar", JOptionPane.ERROR_MESSAGE);
@@ -572,6 +621,7 @@ public class VentanaAdmin extends JFrame {
                         "Cancelar pedido", JOptionPane.INFORMATION_MESSAGE);
                 return;
             }
+            servidorSocket.notificarEstadoPedido(ticket, fecha, estado);
             servidorSocket.publicarInventario();
             actualizarVista();
             mostrarVentas();
@@ -598,6 +648,122 @@ public class VentanaAdmin extends JFrame {
         } catch (IOException ex) {
             JOptionPane.showMessageDialog(this, "No se pudieron cargar los cupones: " + ex.getMessage(),
                     "Error al cargar cupones", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void mostrarOfertas() {
+        try {
+            modeloOfertas.setRowCount(0);
+            for (Oferta oferta : new GestorOfertas().getOfertas()) {
+                String valor = Oferta.PRECIO_FIJO.equals(oferta.getTipoOferta())
+                        ? "$" + Math.round(oferta.getValor()) : oferta.getValor() + "%";
+                modeloOfertas.addRow(new Object[] { oferta.getTipoObjetivo(), oferta.getObjetivo(),
+                        oferta.getTipoOferta(), valor, oferta.getFechaInicio(), oferta.getFechaFin() });
+            }
+            disenoVistas.show(panelVistas, "ofertas");
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudieron cargar las ofertas: " + ex.getMessage(),
+                    "Error al cargar ofertas", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void agregarOferta() {
+        JComboBox<String> tipoObjetivo = new JComboBox<>(new String[] { Oferta.PRODUCTO, Oferta.CATEGORIA });
+        JComboBox<String> objetivo = new JComboBox<>();
+        JTextField valor = new JTextField();
+        JTextField fechaInicio = new JTextField(LocalDate.now().toString());
+        JTextField fechaFin = new JTextField(LocalDate.now().plusDays(7).toString());
+
+        Runnable cargarObjetivos = () -> {
+            objetivo.removeAllItems();
+            if (Oferta.PRODUCTO.equals(tipoObjetivo.getSelectedItem())) {
+                for (Producto producto : inventario.getListaProductos()) {
+                    objetivo.addItem(producto.getId() + " - " + producto.getNombre());
+                }
+            } else {
+                java.util.Set<String> categorias = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                for (Producto producto : inventario.getListaProductos()) {
+                    categorias.add(producto.getCategoria());
+                }
+                for (String categoria : categorias) {
+                    objetivo.addItem(categoria);
+                }
+            }
+        };
+        tipoObjetivo.addActionListener(e -> cargarObjetivos.run());
+        cargarObjetivos.run();
+
+        JPanel formulario = new JPanel(new GridBagLayout());
+        formulario.setBackground(FONDO);
+        agregarCampo(formulario, "Aplicar a:", tipoObjetivo, 0);
+        agregarCampo(formulario, "Producto / categoría:", objetivo, 1);
+        agregarCampo(formulario, "Precio fijo ($) o descuento (%):", valor, 2);
+        agregarCampo(formulario, "Fecha de inicio (AAAA-MM-DD):", fechaInicio, 3);
+        agregarCampo(formulario, "Fecha de término (AAAA-MM-DD):", fechaFin, 4);
+        int respuesta = JOptionPane.showConfirmDialog(this, formulario, "Crear oferta temporal",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (respuesta != JOptionPane.OK_OPTION) {
+            return;
+        }
+        try {
+            String tipo = String.valueOf(tipoObjetivo.getSelectedItem());
+            String seleccionado = String.valueOf(objetivo.getSelectedItem());
+            String idObjetivo;
+            String tipoOferta;
+            double monto = Double.parseDouble(valor.getText().trim());
+            if (Oferta.PRODUCTO.equals(tipo)) {
+                int separador = seleccionado.indexOf(" - ");
+                if (separador < 1) {
+                    throw new IllegalArgumentException("Selecciona un producto válido.");
+                }
+                idObjetivo = seleccionado.substring(0, separador);
+                tipoOferta = Oferta.PRECIO_FIJO;
+                Producto producto = inventario.buscarProducto(idObjetivo);
+                if (producto == null || monto <= 0 || monto >= producto.getPrecio()) {
+                    throw new IllegalArgumentException(
+                            "El precio de oferta debe ser mayor a 0 y menor al precio normal.");
+                }
+            } else {
+                idObjetivo = seleccionado;
+                tipoOferta = Oferta.PORCENTAJE;
+                if (monto <= 0 || monto > 100) {
+                    throw new IllegalArgumentException("El porcentaje debe ser mayor que 0 y no superar el 100.");
+                }
+            }
+            LocalDate desde = LocalDate.parse(fechaInicio.getText().trim());
+            LocalDate hasta = LocalDate.parse(fechaFin.getText().trim());
+            if (hasta.isBefore(desde)) {
+                throw new IllegalArgumentException("La fecha de término debe ser igual o posterior al inicio.");
+            }
+            new GestorOfertas().agregar(new Oferta(tipo, idObjetivo, tipoOferta, monto, desde, hasta));
+            servidorSocket.publicarPromociones();
+            mostrarOfertas();
+        } catch (NumberFormatException | DateTimeParseException ex) {
+            JOptionPane.showMessageDialog(this, "Ingresa un monto válido y fechas con formato AAAA-MM-DD.",
+                    "Datos inválidos", JOptionPane.WARNING_MESSAGE);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos inválidos",
+                    JOptionPane.WARNING_MESSAGE);
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo guardar la oferta: " + ex.getMessage(),
+                    "Error al guardar oferta", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void eliminarOferta(JTable tabla) {
+        int fila = tabla.getSelectedRow();
+        if (fila < 0) {
+            JOptionPane.showMessageDialog(this, "Selecciona una oferta para eliminar.");
+            return;
+        }
+        int filaModelo = tabla.convertRowIndexToModel(fila);
+        try {
+            new GestorOfertas().eliminar(filaModelo);
+            servidorSocket.publicarPromociones();
+            mostrarOfertas();
+        } catch (IOException | IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo eliminar la oferta: " + ex.getMessage(),
+                    "Error al eliminar oferta", JOptionPane.ERROR_MESSAGE);
         }
     }
     private void mostrarEnvios() {
@@ -660,6 +826,7 @@ public class VentanaAdmin extends JFrame {
                 return;
             }
             mostrarCupones();
+            servidorSocket.publicarPromociones();
             JOptionPane.showMessageDialog(this, "El cupón " + cupon.getCodigo() + " quedó disponible para los clientes.",
                     "Cupón creado", JOptionPane.INFORMATION_MESSAGE);
         } catch (NumberFormatException | DateTimeParseException ex) {

@@ -52,7 +52,6 @@ public class Temporizador {
         if (tiempoRestante <= 0) {
             timer.stop();
             carrito.vaciarCarrito();       // devuelve el stock
-            inventario.guardarEnArchivo(); // guarda el stock en el CSV
             ventana.actualizarVista();     // refresca catalogo y carrito
             mostrarTiempo("--:--");
             JOptionPane.showMessageDialog(ventana, "Tu carrito se ha vaciado",

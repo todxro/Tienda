@@ -12,6 +12,7 @@ private ArrayList<Integer> cantidades;
 // cupon aplicado al carrito, null si no hay
 private Cupon cupon;
 private Despacho despacho;
+private GestorOfertas gestorOfertas;
 
 public Carrito() {
     // inicia las listas del carrito
@@ -100,11 +101,19 @@ public double calcularSubtotal(String id) {
 
             Producto producto = productos.get(i);
 
-            return producto.getPrecio() * cantidades.get(i);
+            return obtenerPrecio(producto) * cantidades.get(i);
         }
     }
 
     return 0;
+}
+
+public void setGestorOfertas(GestorOfertas gestorOfertas) {
+    this.gestorOfertas = gestorOfertas;
+}
+
+public double obtenerPrecio(Producto producto) {
+    return gestorOfertas == null ? producto.getPrecio() : gestorOfertas.obtenerPrecio(producto);
 }
 
 
@@ -157,19 +166,41 @@ public Despacho getDespacho() {
 }
 // monto que se descuenta del subtotal, 0 si no hay cupon
 public double calcularDescuento() {
-    if (cupon == null) {
-        return 0;
+    return calcularDescuentoOferta() + calcularDescuentoCupon();
+}
+
+public double calcularDescuentoOferta() {
+    double descuento = 0;
+    for (int i = 0; i < productos.size(); i++) {
+        Producto producto = productos.get(i);
+        descuento += (producto.getPrecio() - obtenerPrecio(producto)) * cantidades.get(i);
     }
-    return cupon.calcularDescuento(calcularSubtotalCarrito());
+    return Math.max(0, descuento);
+}
+
+public double calcularSubtotalConOfertas() {
+    return Math.max(0, calcularSubtotalCarrito() - calcularDescuentoOferta());
+}
+
+public double calcularDescuentoCupon() {
+    return cupon == null ? 0 : cupon.calcularDescuento(calcularSubtotalConOfertas());
 }
 
 // subtotal despues de restar el descuento, base para el IVA
 public double calcularSubtotalNeto() {
-    return calcularSubtotalCarrito() - calcularDescuento();
+    return Math.max(0, calcularSubtotalConOfertas() - calcularDescuentoCupon());
 }
 
 public double calcularEnvio() {
     return despacho == null ? 0 : despacho.calcularCosto(calcularSubtotalNeto());
+}
+
+public void configurarDespacho(Direccion direccion, TarifaEnvio tarifa, double minimoEnvioGratis) {
+    if (direccion == null || tarifa == null) {
+        despacho.configurarRetiroEnTienda();
+        return;
+    }
+    despacho.configurarDespachoDomicilio(direccion, tarifa, calcularSubtotalNeto(), minimoEnvioGratis);
 }
 
 // calcula el monto de IVA sobre el subtotal neto
