@@ -14,6 +14,7 @@ import java.util.Map;
 public class Inventario {
     // productos disponibles en el inventario
     private ArrayList<Producto> listaProductos;
+    private volatile boolean catalogoRemotoAplicado;
     // archivo donde se guarda el inventario
     private static final String RUTA_ARCHIVO = "inventario.csv";
 
@@ -141,7 +142,9 @@ public class Inventario {
 
     public Producto buscarProducto(String id) {
         // busca un producto por su id
-        cargarDesdeArchivo();
+        if (!catalogoRemotoAplicado) {
+            cargarDesdeArchivo();
+        }
         for (Producto p : listaProductos) {
             if (p.getId().equalsIgnoreCase(id)) {
                 return p;
@@ -175,11 +178,13 @@ public class Inventario {
             actual.setStock(recibido.getStock());
             actual.setCategoria(recibido.getCategoria());
         }
+        catalogoRemotoAplicado = true;
         return stockAnterior;
     }
 
     public synchronized boolean eliminarProductoRemoto(String id) {
         boolean eliminado = listaProductos.removeIf(producto -> producto.getId().equalsIgnoreCase(id));
+        catalogoRemotoAplicado = true;
         return eliminado;
     }
 
@@ -189,7 +194,9 @@ public class Inventario {
     }
 
     public void recargarDesdeArchivo() {
-        cargarDesdeArchivo();
+        if (!catalogoRemotoAplicado) {
+            cargarDesdeArchivo();
+        }
     }
 
     public void ordenarPor(int opcion, boolean ascendente){

@@ -345,6 +345,8 @@ public final class ServidorTiendaSocket implements AutoCloseable {
             publicarPromociones();
         } catch (IOException | IllegalArgumentException | IllegalStateException ex) {
             enviarErrorPedido(cliente, datos[0], ex.getMessage());
+            publicarInventario();
+            publicarPromociones();
         }
     }
 
@@ -471,6 +473,8 @@ public final class ServidorTiendaSocket implements AutoCloseable {
                         inventario.ajustarStock(invertir(cambiosStock));
                     } catch (IOException rollback) {
                         error.addSuppressed(rollback);
+                        System.err.println("No se pudo revertir el stock tras fallar el registro del pedido: "
+                                + rollback.getMessage());
                     }
                 }
                 if (cuponConsumido) {
@@ -478,6 +482,8 @@ public final class ServidorTiendaSocket implements AutoCloseable {
                         gestorCupones.revertirUso(cupon.getCodigo());
                     } catch (IOException rollback) {
                         error.addSuppressed(rollback);
+                        System.err.println("No se pudo revertir el uso del cupón tras fallar el pedido: "
+                                + rollback.getMessage());
                     }
                 }
                 throw error;

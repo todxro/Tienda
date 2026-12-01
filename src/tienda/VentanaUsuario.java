@@ -30,7 +30,7 @@ public class VentanaUsuario extends JFrame {
     private static final Color AMARILLO    = new Color(250, 204, 76);
     private static final Color DORADO      = AMARILLO;
     private static final Color FONDO       = new Color(234, 241, 248);
-    private static final Color SUPERFICIE  = new Color(248, 251, 254);
+    private static final Color SUPERFICIE  = new Color(248, 251, 254);                                                      
     private static final Color TEXTO       = new Color(25, 52, 76);
     private static final Color TEXTO_CLARO = new Color(72, 98, 126);
     private static final Color MARFIL      = Color.WHITE;
@@ -95,6 +95,7 @@ public class VentanaUsuario extends JFrame {
     private DefaultTableModel modeloMisPedidos;
     private JLabel estadoMisPedidos;
     private String idPedidoPendiente;
+    private String ticketPedidoActivo;
 
     public VentanaUsuario() {
         this(null);
@@ -657,7 +658,11 @@ private JPanel crearTarjeta(Producto producto) {
         JLabel nombre = new JLabel(producto.getNombre());
         nombre.setFont(new Font("SansSerif", Font.BOLD, 14));
         nombre.setForeground(TEXTO);
-        JLabel precio = new JLabel("$" + producto.getPrecio());
+        double precioOferta = gestorOfertas.obtenerPrecio(producto);
+        JLabel precio = new JLabel(precioOferta < producto.getPrecio()
+                ? "<html>" + formatearPrecio(precioOferta) + " <font color='gray'><strike>"
+                        + formatearPrecio(producto.getPrecio()) + "</strike></font></html>"
+                : formatearPrecio(producto.getPrecio()));
         precio.setFont(new Font("SansSerif", Font.BOLD, 16));
         precio.setForeground(AZUL_MARINO);
         JLabel stock = new JLabel("Stock: " + producto.getStock());
@@ -1305,16 +1310,16 @@ private JPanel crearTarjeta(Producto producto) {
         Cupon cuponCompra = carrito.getCupon();
         String codigoCupon = "";
         if (cuponCompra != null) {
-            Cupon cupónVigente = gestorCupones.buscar(cuponCompra.getCodigo());
-            String motivo = cupónVigente == null ? "El cupón ya no está disponible."
-                    : cupónVigente.validar();
+            Cupon cuponVigente = gestorCupones.buscar(cuponCompra.getCodigo());
+            String motivo = cuponVigente == null ? "El cupón ya no está disponible."
+                    : cuponVigente.validar();
             if (motivo != null) {
                 quitarCupon();
                 JOptionPane.showMessageDialog(ventanaActiva(), motivo, "Cupón no disponible",
                         JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            codigoCupon = cupónVigente.getCodigo();
+            codigoCupon = cuponVigente.getCodigo();
         }
 
         String modalidad = comboModalidadEntrega == null ? Despacho.RETIRO_TIENDA
@@ -1546,7 +1551,8 @@ private JPanel crearTarjeta(Producto producto) {
         for (String idProd : usuario.getListaDeseos()) {
             Producto p = inventario.buscarProducto(idProd);
             if (p != null) {
-                modeloDeseos.addRow(new Object[]{p.getId(), p.getNombre(), "$" + p.getPrecio(), p.getStock()});
+                modeloDeseos.addRow(new Object[]{p.getId(), p.getNombre(),
+                        formatearPrecio(gestorOfertas.obtenerPrecio(p)), p.getStock()});
             }
         }
 
@@ -1609,6 +1615,13 @@ private JPanel crearTarjeta(Producto producto) {
         estadoMisPedidos.setForeground(TEXTO_CLARO);
         ventanaPedidos.add(new JScrollPane(tablaPedidos), BorderLayout.CENTER);
         ventanaPedidos.add(estadoMisPedidos, BorderLayout.SOUTH);
+        ventanaPedidos.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                modeloMisPedidos = null;
+                estadoMisPedidos = null;
+            }
+        });
         try {
             clienteSocket.solicitarPedidos(usuario.getCorreo());
         } catch (IOException ex) {
@@ -1638,6 +1651,7 @@ private JPanel crearTarjeta(Producto producto) {
         }
         String codigoCupon = carrito.getCupon() == null ? "" : carrito.getCupon().getCodigo();
         idPedidoPendiente = null;
+        ticketPedidoActivo = recibo[0];
         carrito.finalizarCompra();
         temporizador.reiniciar();
         if (campoCupon != null) {
@@ -1874,7 +1888,7 @@ private JPanel crearTarjeta(Producto producto) {
             @Override
             public void alPedidosClienteCargados() {
                 SwingUtilities.invokeLater(() -> {
-                    if (estadoMisPedidos != null) {
+                    if (estadoMisPedidos != null && modeloMisPedidos != null) {
                         estadoMisPedidos.setText(modeloMisPedidos.getRowCount() == 0
                                 ? "No tienes pedidos registrados." : "Tus pedidos se sincronizan con ADMIN.");
                     }
@@ -1884,17 +1898,23 @@ private JPanel crearTarjeta(Producto producto) {
             @Override
             public void alEstadoPedido(String ticket, String estado) {
                 SwingUtilities.invokeLater(() -> {
-                    if (modeloMisPedidos == null) {
-                        return;
-                    }
-                    for (int fila = 0; fila < modeloMisPedidos.getRowCount(); fila++) {
-                        if (ticket.equals(modeloMisPedidos.getValueAt(fila, 0))) {
-                            modeloMisPedidos.setValueAt(estado, fila, 4);
-                            if (estadoMisPedidos != null) {
-                                estadoMisPedidos.setText("El pedido " + ticket + " cambió a " + estado + ".");
+                    boolean encontrado = false;
+                    if (modeloMisPedidos != null) {
+                        for (int fila = 0; fila < modeloMisPedidos.getRowCount(); fila++) {
+                            if (ticket.equals(modeloMisPedidos.getValueAt(fila, 0))) {
+                                modeloMisPedidos.setValueAt(estado, fila, 4);
+                                if (estadoMisPedidos != null) {
+                                    estadoMisPedidos.setText("El pedido " + ticket + " cambió a " + estado + ".");
+                                }
+                                encontrado = true;
+                                break;
                             }
-                            break;
                         }
+                    }
+                    if (ticket.equals(ticketPedidoActivo) && !encontrado) {
+                        JOptionPane.showMessageDialog(VentanaUsuario.this,
+                                "El pedido " + ticket + " cambió a " + estado + ".",
+                                "Actualización de pedido", JOptionPane.INFORMATION_MESSAGE);
                     }
                 });
             }

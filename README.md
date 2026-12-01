@@ -20,27 +20,37 @@ catálogo, compra, consultas de productos e inicio de la aplicación.
 ### Lógica y datos
 - `src/tienda/Inventario.java` y `src/tienda/Producto.java`: productos y persistencia del inventario.
 - `src/tienda/Cuenta.java`, `src/tienda/Usuario.java` y `src/tienda/Carrito.java`: cuentas de cliente y compras.
-- `src/tienda/GestorUsuarios.java` y `src/tienda/GestorVentas.java`: persistencia de usuarios y ventas.
+- `src/tienda/GestorUsuarios.java`, `src/tienda/GestorVentas.java` y `src/tienda/GestorOfertas.java`:
+  persistencia de usuarios, pedidos y ofertas.
 - `src/tienda/Venta.java`: datos y formato CSV de una venta.
 - Cada venta recibe un ticket único `PED-...`. ADMIN puede cancelar pedidos pendientes o en
   preparación; al cancelar, el stock de sus productos vuelve al inventario. Los pedidos despachados
-  o entregados no se pueden cancelar.
+  o entregados no se pueden cancelar. Las ventas se registran en el equipo ADMIN y los cambios de
+  estado se notifican al cliente conectado.
+- ADMIN puede crear cupones y ofertas temporales. Las ofertas por producto usan un precio fijo;
+  las ofertas por categoría aplican un porcentaje. Si ambas coinciden, prevalece la oferta del
+  producto. El cupón se calcula después de la oferta.
 
 ### Archivos y recursos
-- `inventario.csv`, `usuarios.csv` y `ventas.csv`: datos persistidos. Se leen desde la carpeta raíz del proyecto.
+- `inventario.csv`, `ventas.csv`, `cupones.csv`, `ofertas.csv`, `tarifas_envio.csv` y
+  `config_envio.txt`: datos de la tienda persistidos en la carpeta raíz del ADMIN.
+- `usuarios.csv`: cuentas locales del cliente. Los datos personales no se envían a Gemini; al
+  confirmar una compra, el nombre, RUT y correo se envían al ADMIN para registrar el pedido.
 - `imagenes/`: imágenes de productos, nombradas con su ID (por ejemplo, `P02.png`).
 - `bin/`: clases compiladas; no contiene el código fuente.
 
 ## Compilar y ejecutar
 
 Se necesita Java 11 o posterior, con `java`, `javac` y `jar` disponibles en el `PATH`.
-Desde la carpeta raíz del proyecto, compila ambas interfaces en PowerShell:
+Desde la carpeta raíz del proyecto, compila y crea los dos ejecutables en PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+javac --release 11 -encoding UTF-8 -d bin src\tienda\*.java
+jar --create --file Tienda-Usuario.jar --main-class tienda.VentanaUsuario -C bin .
+jar --create --file Tienda-Admin.jar --main-class tienda.VentanaAdmin -C bin .
 ```
 
-El script crea `Tienda-Usuario.jar` y `Tienda-Admin.jar` en la raíz. Para ejecutar el cliente:
+Los comandos generan `Tienda-Usuario.jar` y `Tienda-Admin.jar` en la raíz. Para ejecutar el cliente:
 
 ```powershell
 java -jar .\Tienda-Usuario.jar
@@ -52,9 +62,8 @@ Para abrir el panel de administración:
 java -jar .\Tienda-Admin.jar
 ```
 
-Ejecuta los comandos desde la carpeta raíz del proyecto para que la aplicación encuentre
-`inventario.csv`, `usuarios.csv`, `ventas.csv` e `imagenes/`. Esos archivos deben mantenerse
-junto a los JAR; los ejecutables no incluyen los datos ni las imágenes.
+Ejecuta los comandos desde la carpeta raíz del ADMIN para que encuentre los datos de tienda.
+Mantén `imagenes/` junto a los JAR del cliente. Los ejecutables no incluyen los datos ni las imágenes.
 
 ### Consultas sobre productos
 
@@ -70,11 +79,12 @@ entorno `GEMINI_API_KEY` en PowerShell:
 ```powershell
 $env:GEMINI_API_KEY = "TU_CLAVE_DE_GEMINI"
 javac -encoding UTF-8 -d bin src\tienda\*.java
-java -cp bin tienda.VentanaUsuario
+java -cp bin tienda.VentanaAdmin
 ```
 
-La variable de entorno tiene prioridad sobre el archivo local. Ejecuta los comandos desde la
-carpeta raíz del proyecto. Revoca y reemplaza cualquier clave que ya se haya expuesto.
+La variable de entorno tiene prioridad sobre el archivo local. Configúrala en el equipo ADMIN
+y ejecuta los comandos desde la carpeta raíz del proyecto. Revoca y reemplaza cualquier clave
+que ya se haya expuesto.
 
 También puedes compilar manualmente y ejecutar desde `bin`:
 
@@ -86,14 +96,13 @@ java -cp bin tienda.VentanaAdmin
 
 En VS Code puedes seleccionar **Tienda - Cliente** o **Tienda - Administrador** en las configuraciones de ejecución.
 
-### Sincronización de catálogo por sockets
+### Sincronización de catálogo, promociones y pedidos
 
-El panel ADMIN inicia un servidor TCP en el puerto `25565` y atiende a un cliente a la vez.
+El panel ADMIN inicia un servidor TCP en el puerto `25565` que puede atender a varios clientes.
 El cliente intenta conectarse automáticamente al iniciar. Antes de compilar, completa la
 constante `IP_ADMIN` en `VentanaUsuario.java` con la IPv4 del equipo ADMIN, por ejemplo
 `192.168.1.1`. El ADMIN publica altas, cambios y eliminaciones del catálogo, y el cliente
-recibe las reposiciones de stock mientras permanece conectado.
+recibe actualizaciones de catálogo, ofertas, cupones y tarifas mientras permanece conectado.
+El ADMIN valida y registra cada pedido con el stock y el cupón vigentes, y luego sincroniza el
+stock. Los clientes pueden consultar sus pedidos y reciben los cambios de estado por socket.
 Para equipos distintos, permite el puerto TCP `25565` en el firewall del equipo ADMIN.
-
-Esta primera integración sincroniza el catálogo; las reservas, compras y estados de pedidos
-todavía se guardan localmente y no se coordinan entre equipos.
