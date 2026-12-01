@@ -7,14 +7,17 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
@@ -39,15 +42,18 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
 import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableRowSorter;
 
  
@@ -91,6 +97,13 @@ public class VentanaAdmin extends JFrame {
     private final JTextField txtMontoMinimoGratis;
     private final ServidorTiendaSocket servidorSocket;
     private JTable tablaPedidosActiva;
+    private JComboBox<String> comboClientesDeseos;
+    private JPanel grillaTarjetasDeseosAdmin;
+    private JLabel resumenClienteDeseos;
+    private GraficoProductosDeseos panelGraficoDeseos;
+    private final java.util.Map<String, java.util.List<String>> mapaDeseosPorCorreo = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, String> mapaNombresUsuarios = new java.util.HashMap<>();
+    
 
     public VentanaAdmin() {
         inventario = new Inventario();
@@ -389,6 +402,7 @@ public class VentanaAdmin extends JFrame {
         panelVistas.add(panelCupones, "cupones");
         panelVistas.add(panelOfertas, "ofertas");
         panelVistas.add(panelEnvios, "envios");
+        panelVistas.add(crearPanelDeseosAdmin(), "deseos");
         JLabel tituloAdmin = new JLabel("<html>TIENDA<br><b>ADMINISTRACIÓN</b></html>");
         tituloAdmin.setFont(new Font("SansSerif", Font.PLAIN, 18));
         tituloAdmin.setForeground(MARFIL);
@@ -398,6 +412,7 @@ public class VentanaAdmin extends JFrame {
         JButton btnCupones = new JButton("Cupones");
         JButton btnOfertas = new JButton("Ofertas");
         JButton btnEnvios = new JButton("Envíos");
+        JButton btnDeseos = new JButton("Lista de deseos");
         JButton btnTiempo = new JButton("Tiempo de caja");
         agregarBoton(panelControles, btnTiempo, 9);
         btnTiempo.addActionListener(e -> {
@@ -423,6 +438,7 @@ public class VentanaAdmin extends JFrame {
         estilizarBotonNavegacion(btnCupones);
         estilizarBotonNavegacion(btnOfertas);
         estilizarBotonNavegacion(btnEnvios);
+        estilizarBotonNavegacion(btnDeseos);
         JPanel accionesNavegacion = new JPanel();
         accionesNavegacion.setLayout(new BoxLayout(accionesNavegacion, BoxLayout.Y_AXIS));
         accionesNavegacion.setBackground(AZUL_MARINO);
@@ -435,6 +451,8 @@ public class VentanaAdmin extends JFrame {
         accionesNavegacion.add(btnOfertas);
         accionesNavegacion.add(Box.createVerticalStrut(8));
         accionesNavegacion.add(btnEnvios);
+        accionesNavegacion.add(Box.createVerticalStrut(8));
+        accionesNavegacion.add(btnDeseos);
         barraNavegacion.add(tituloAdmin, BorderLayout.NORTH);
         barraNavegacion.add(accionesNavegacion, BorderLayout.CENTER);
         btnStock.addActionListener(e -> {
@@ -446,6 +464,7 @@ public class VentanaAdmin extends JFrame {
         btnCupones.addActionListener(e -> mostrarCupones());
         btnOfertas.addActionListener(e -> mostrarOfertas());
         btnEnvios.addActionListener(e -> mostrarEnvios());
+        btnDeseos.addActionListener(e -> mostrarDeseosAdmin());
         add(barraNavegacion, BorderLayout.WEST);
         add(panelVistas, BorderLayout.CENTER);
  
@@ -549,7 +568,8 @@ public class VentanaAdmin extends JFrame {
             sorter.setRowFilter(RowFilter.regexFilter(
                     "(?i)^" + java.util.regex.Pattern.quote(filtro.getTexto()) + "$", 16));
         }
-        tabla.setRowHeight(28);
+        tabla.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        tabla.setRowHeight(32);
         tabla.getTableHeader().setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
         tabla.getTableHeader().setBackground(AZUL_MARINO);
         tabla.getTableHeader().setForeground(MARFIL);
@@ -558,6 +578,19 @@ public class VentanaAdmin extends JFrame {
         tabla.setSelectionBackground(DORADO);
         tabla.setSelectionForeground(TEXTO);
         tabla.setGridColor(AZUL);
+
+        int[] anchos = {
+            95, 130, 105, 150, 185, 230,
+            95, 85, 85, 95, 95, 95,
+            100, 100, 165, 360, 130
+        };
+        for (int i = 0; i < anchos.length && i < tabla.getColumnCount(); i++) {
+            tabla.getColumnModel().getColumn(i).setPreferredWidth(anchos[i]);
+        }
+        tabla.getColumnModel().getColumn(5).setCellRenderer(new RenderizadorTextoMultilinea());
+        tabla.getColumnModel().getColumn(15).setMinWidth(260);
+        tabla.getColumnModel().getColumn(15).setCellRenderer(new RenderizadorTextoMultilinea());
+
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.getViewport().setBackground(SUPERFICIE);
         return scroll;
@@ -1218,9 +1251,501 @@ public class VentanaAdmin extends JFrame {
             return false;
         }
     }
- 
+    private void mostrarDeseosAdmin() {
+        inventario.recargarDesdeArchivo();
+        recargarVistaDeseosAdmin();
+        disenoVistas.show(panelVistas, "deseos");
+    }
+
+    private JPanel crearPanelDeseosAdmin() {
+        JPanel principal = new JPanel(new BorderLayout(14, 14));
+        principal.setBackground(FONDO);
+        principal.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+
+        JPanel barraSuperior = new JPanel(new BorderLayout(12, 0));
+        barraSuperior.setBackground(FONDO);
+        barraSuperior.add(crearEncabezado("Listas de deseos",
+                "Explora los productos guardados por cada cliente y el ranking de artículos más deseados."),
+                BorderLayout.CENTER);
+
+        JButton btnRefrescarDeseos = new JButton("Actualizar datos");
+        estilizarBotonStock(btnRefrescarDeseos);
+        btnRefrescarDeseos.addActionListener(e -> mostrarDeseosAdmin());
+        JPanel envoltorioBoton = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 8));
+        envoltorioBoton.setBackground(FONDO);
+        envoltorioBoton.add(btnRefrescarDeseos);
+        barraSuperior.add(envoltorioBoton, BorderLayout.EAST);
+        principal.add(barraSuperior, BorderLayout.NORTH);
+
+        
+        JPanel panelIzquierdo = new JPanel(new BorderLayout(10, 12));
+        panelIzquierdo.setBackground(SUPERFICIE);
+        panelIzquierdo.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(220, 226, 233)),
+                BorderFactory.createEmptyBorder(14, 14, 14, 14)));
+
+        JPanel cabeceraCliente = new JPanel(new BorderLayout(8, 6));
+        cabeceraCliente.setBackground(SUPERFICIE);
+
+        JPanel filaCombo = new JPanel(new BorderLayout(10, 0));
+        filaCombo.setBackground(SUPERFICIE);
+        JLabel lblCliente = new JLabel("Cliente:");
+        lblCliente.setFont(new Font("SansSerif", Font.BOLD, 13));
+        lblCliente.setForeground(TEXTO);
+
+        comboClientesDeseos = new JComboBox<>();
+        comboClientesDeseos.setBackground(SUPERFICIE);
+        comboClientesDeseos.setForeground(TEXTO);
+        comboClientesDeseos.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        comboClientesDeseos.addActionListener(e -> mostrarTarjetasClienteSeleccionado());
+
+        filaCombo.add(lblCliente, BorderLayout.WEST);
+        filaCombo.add(comboClientesDeseos, BorderLayout.CENTER);
+
+        resumenClienteDeseos = new JLabel("Selecciona un cliente para ver sus favoritos.");
+        resumenClienteDeseos.setFont(new Font("SansSerif", Font.ITALIC, 12));
+        resumenClienteDeseos.setForeground(TEXTO_CLARO);
+
+        cabeceraCliente.add(filaCombo, BorderLayout.NORTH);
+        cabeceraCliente.add(resumenClienteDeseos, BorderLayout.SOUTH);
+        panelIzquierdo.add(cabeceraCliente, BorderLayout.NORTH);
+
+        grillaTarjetasDeseosAdmin = new JPanel(new GridLayout(0, 2, 12, 12));
+        grillaTarjetasDeseosAdmin.setBackground(SUPERFICIE);
+
+        JPanel envoltorioNorte = new JPanel(new BorderLayout());
+        envoltorioNorte.setBackground(SUPERFICIE);
+        envoltorioNorte.add(grillaTarjetasDeseosAdmin, BorderLayout.NORTH);
+
+        JScrollPane scrollTarjetas = new JScrollPane(envoltorioNorte);
+        scrollTarjetas.setBorder(BorderFactory.createEmptyBorder());
+        scrollTarjetas.getViewport().setBackground(SUPERFICIE);
+        scrollTarjetas.getVerticalScrollBar().setUnitIncrement(16);
+        panelIzquierdo.add(scrollTarjetas, BorderLayout.CENTER);
+
+        
+        JPanel panelDerecho = new JPanel(new BorderLayout(8, 10));
+        panelDerecho.setBackground(SUPERFICIE);
+        panelDerecho.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(220, 226, 233)),
+                BorderFactory.createEmptyBorder(14, 16, 14, 16)));
+
+        JPanel encabezadoGrafico = new JPanel();
+        encabezadoGrafico.setBackground(SUPERFICIE);
+        encabezadoGrafico.setLayout(new BoxLayout(encabezadoGrafico, BoxLayout.Y_AXIS));
+
+        JLabel tituloGrafico = new JLabel("Ranking de productos más deseados");
+        tituloGrafico.setFont(new Font("SansSerif", Font.BOLD, 16));
+        tituloGrafico.setForeground(AZUL_MARINO);
+
+        JLabel subGrafico = new JLabel("Cantidad de clientes que guardaron cada producto");
+        subGrafico.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        subGrafico.setForeground(TEXTO_CLARO);
+
+        encabezadoGrafico.add(tituloGrafico);
+        encabezadoGrafico.add(Box.createVerticalStrut(2));
+        encabezadoGrafico.add(subGrafico);
+        panelDerecho.add(encabezadoGrafico, BorderLayout.NORTH);
+
+        panelGraficoDeseos = new GraficoProductosDeseos();
+        panelDerecho.add(panelGraficoDeseos, BorderLayout.CENTER);
+
+        JPanel centro = new JPanel(new GridBagLayout());
+        centro.setBackground(FONDO);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.BOTH;
+        gbc.weighty = 1.0;
+
+        gbc.gridx = 0;
+        gbc.weightx = 0.56;
+        gbc.insets = new Insets(0, 0, 0, 8);
+        centro.add(panelIzquierdo, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 0.44;
+        gbc.insets = new Insets(0, 8, 0, 0);
+        centro.add(panelDerecho, gbc);
+
+        principal.add(centro, BorderLayout.CENTER);
+        recargarVistaDeseosAdmin();
+        return principal;
+    }
+
+    private void recargarVistaDeseosAdmin() {
+        mapaDeseosPorCorreo.clear();
+        mapaNombresUsuarios.clear();
+
+        File archivoUsuarios = new File("usuarios.csv");
+        if (archivoUsuarios.isFile()) {
+            try {
+                for (String linea : java.nio.file.Files.readAllLines(archivoUsuarios.toPath())) {
+                    String[] partes = linea.split("[;,]");
+                    for (int i = 0; i < partes.length; i++) {
+                        if (partes[i].contains("@")) {
+                            String correo = partes[i].trim().toLowerCase(java.util.Locale.ROOT);
+                            String nombre = (partes.length >= 2
+                                    ? partes[0].trim() + " " + partes[1].trim()
+                                    : partes[0].trim()).trim();
+                            if (!nombre.isEmpty() && !nombre.contains("@")) {
+                                mapaNombresUsuarios.put(correo, nombre);
+                            }
+                            break;
+                        }
+                    }
+                }
+            } catch (IOException ex) {
+                System.err.println("No se pudo leer usuarios.csv: " + ex.getMessage());
+            }
+        }
+
+        java.util.Map<String, Integer> conteoPorProducto = new java.util.HashMap<>();
+        File archivoDeseos = new File("deseos.csv");
+        if (archivoDeseos.isFile()) {
+            try {
+                for (String linea : java.nio.file.Files.readAllLines(archivoDeseos.toPath())) {
+                    String[] partes = linea.split("[;,]");
+                    if (partes.length >= 2) {
+                        String correo = partes[0].trim().toLowerCase(java.util.Locale.ROOT);
+                        String idProducto = partes[1].trim();
+                        if (correo.isEmpty() || idProducto.isEmpty()) {
+                            continue;
+                        }
+                        java.util.List<String> lista = mapaDeseosPorCorreo.computeIfAbsent(
+                                correo, k -> new java.util.ArrayList<>());
+                        if (!lista.contains(idProducto)) {
+                            lista.add(idProducto);
+                            conteoPorProducto.put(idProducto, conteoPorProducto.getOrDefault(idProducto, 0) + 1);
+                        }
+                    }
+                }
+            } catch (IOException ex) {
+                System.err.println("No se pudo leer deseos.csv: " + ex.getMessage());
+            }
+        }
+
+        String seleccionPrevia = comboClientesDeseos == null ? null : (String) comboClientesDeseos.getSelectedItem();
+        if (comboClientesDeseos != null) {
+            comboClientesDeseos.removeAllItems();
+            for (java.util.Map.Entry<String, java.util.List<String>> entry : mapaDeseosPorCorreo.entrySet()) {
+                String correo = entry.getKey();
+                String nombre = mapaNombresUsuarios.get(correo);
+                String etiquetaCliente = (nombre == null || nombre.isEmpty())
+                        ? correo
+                        : nombre + " (" + correo + ")";
+                int total = entry.getValue().size();
+                comboClientesDeseos.addItem(etiquetaCliente + " — " + total
+                        + (total == 1 ? " producto" : " productos"));
+            }
+            if (seleccionPrevia != null) {
+                comboClientesDeseos.setSelectedItem(seleccionPrevia);
+            }
+            if (comboClientesDeseos.getItemCount() == 0) {
+                comboClientesDeseos.addItem("Sin listas de deseos registradas");
+            }
+        }
+
+        if (panelGraficoDeseos != null) {
+            java.util.List<Object[]> ranking = new java.util.ArrayList<>();
+            int deseosAgotados = 0;
+            for (java.util.Map.Entry<String, Integer> entry : conteoPorProducto.entrySet()) {
+                Producto p = inventario.buscarProducto(entry.getKey());
+                String nombreProd = (p != null) ? p.getNombre() : "Producto " + entry.getKey();
+                int stockProd = (p != null) ? p.getStock() : 0;
+                if (stockProd == 0) {
+                    deseosAgotados++;
+                }
+                ranking.add(new Object[] { nombreProd, entry.getValue(), stockProd });
+            }
+            ranking.sort((a, b) -> Integer.compare((Integer) b[1], (Integer) a[1]));
+            int totalDeseos = conteoPorProducto.values().stream().mapToInt(Integer::intValue).sum();
+            panelGraficoDeseos.actualizarDatos(ranking, mapaDeseosPorCorreo.size(), totalDeseos, deseosAgotados);
+        }
+
+        mostrarTarjetasClienteSeleccionado();
+    }
+
+    private void mostrarTarjetasClienteSeleccionado() {
+        if (grillaTarjetasDeseosAdmin == null || comboClientesDeseos == null) {
+            return;
+        }
+        grillaTarjetasDeseosAdmin.removeAll();
+
+        if (mapaDeseosPorCorreo.isEmpty() || comboClientesDeseos.getSelectedIndex() < 0) {
+            grillaTarjetasDeseosAdmin.setLayout(new GridBagLayout());
+            JLabel vacio = new JLabel("☆ Ningún cliente tiene productos guardados en deseos todavía.");
+            vacio.setFont(new Font("SansSerif", Font.PLAIN, 14));
+            vacio.setForeground(TEXTO_CLARO);
+            grillaTarjetasDeseosAdmin.add(vacio, new GridBagConstraints());
+            resumenClienteDeseos.setText("Sin registros disponibles en deseos.csv.");
+            grillaTarjetasDeseosAdmin.revalidate();
+            grillaTarjetasDeseosAdmin.repaint();
+            return;
+        }
+
+        int indice = comboClientesDeseos.getSelectedIndex();
+        java.util.List<String> correos = new java.util.ArrayList<>(mapaDeseosPorCorreo.keySet());
+        if (indice >= correos.size()) {
+            return;
+        }
+
+        GestorOfertas ofertasVigentes = null;
+        try {
+            ofertasVigentes = new GestorOfertas();
+        } catch (IOException ex) {
+            System.err.println("No se pudieron cargar las ofertas: " + ex.getMessage());
+        }
+
+        String correoSeleccionado = correos.get(indice);
+        java.util.List<String> idsDeseados = mapaDeseosPorCorreo.get(correoSeleccionado);
+        String nombreCliente = mapaNombresUsuarios.getOrDefault(correoSeleccionado, correoSeleccionado);
+        resumenClienteDeseos.setText("Mostrando " + idsDeseados.size()
+                + " producto(s) guardado(s) por " + nombreCliente + ".");
+
+        grillaTarjetasDeseosAdmin.setLayout(new GridLayout(0, 2, 12, 12));
+        for (String idProd : idsDeseados) {
+            Producto p = inventario.buscarProducto(idProd);
+            if (p != null) {
+                grillaTarjetasDeseosAdmin.add(crearTarjetaDeseoAdmin(p, ofertasVigentes));
+            }
+        }
+
+        grillaTarjetasDeseosAdmin.revalidate();
+        grillaTarjetasDeseosAdmin.repaint();
+    }
+
+    private JPanel crearTarjetaDeseoAdmin(Producto producto, GestorOfertas ofertasVigentes) {
+        JPanel tarjeta = new JPanel(new BorderLayout(8, 8));
+        tarjeta.setBackground(SUPERFICIE);
+        tarjeta.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(AZUL, 2),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+
+        boolean sinStock = producto.getStock() <= 0;
+        double precioFinal = (ofertasVigentes != null)
+                ? ofertasVigentes.obtenerPrecio(producto)
+                : producto.getPrecio();
+        boolean enOferta = precioFinal < producto.getPrecio();
+        int totalInteresados = GestorIntereses.contarDeseos(producto.getId());
+
+        JPanel filaSuperior = new JPanel(new BorderLayout(6, 0));
+        filaSuperior.setBackground(SUPERFICIE);
+
+        JLabel lblCat = new JLabel(producto.getCategoria().toUpperCase(java.util.Locale.ROOT));
+        lblCat.setFont(new Font("SansSerif", Font.BOLD, 10));
+        lblCat.setForeground(TEXTO_CLARO);
+
+        JLabel badge = new JLabel(sinStock ? "AGOTADO" : (enOferta ? "EN OFERTA" : "DISPONIBLE"));
+        badge.setFont(new Font("SansSerif", Font.BOLD, 10));
+        badge.setOpaque(true);
+        badge.setForeground(MARFIL);
+        badge.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+        badge.setBackground(sinStock ? new Color(190, 62, 62)
+                : (enOferta ? new Color(244, 132, 54) : new Color(35, 130, 85)));
+
+        filaSuperior.add(lblCat, BorderLayout.WEST);
+        filaSuperior.add(badge, BorderLayout.EAST);
+        tarjeta.add(filaSuperior, BorderLayout.NORTH);
+
+        JPanel cuerpo = new JPanel(new BorderLayout(10, 0));
+        cuerpo.setBackground(SUPERFICIE);
+
+        JLabel imagen = new JLabel("Sin img", SwingConstants.CENTER);
+        imagen.setOpaque(true);
+        imagen.setBackground(FONDO);
+        imagen.setForeground(TEXTO_CLARO);
+        imagen.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        imagen.setPreferredSize(new Dimension(68, 68));
+        File archivoImagen = new File("imagenes", producto.getId() + ".png");
+        if (archivoImagen.isFile()) {
+            try {
+                java.awt.image.BufferedImage imgOriginal = ImageIO.read(archivoImagen);
+                if (imgOriginal != null) {
+                    double escala = Math.min(62.0 / imgOriginal.getWidth(), 62.0 / imgOriginal.getHeight());
+                    int w = Math.max(1, (int) (imgOriginal.getWidth() * escala));
+                    int h = Math.max(1, (int) (imgOriginal.getHeight() * escala));
+                    imagen.setText("");
+                    imagen.setIcon(new ImageIcon(imgOriginal.getScaledInstance(w, h, Image.SCALE_SMOOTH)));
+                }
+            } catch (IOException ex) {
+                imagen.setText("Sin img");
+            }
+        }
+        cuerpo.add(imagen, BorderLayout.WEST);
+
+        JPanel datos = new JPanel();
+        datos.setLayout(new BoxLayout(datos, BoxLayout.Y_AXIS));
+        datos.setBackground(SUPERFICIE);
+
+        JLabel lblNombre = new JLabel(producto.getNombre());
+        lblNombre.setFont(new Font("SansSerif", Font.BOLD, 14));
+        lblNombre.setForeground(TEXTO);
+
+        java.text.NumberFormat formatoClp = java.text.NumberFormat.getIntegerInstance(new java.util.Locale("es", "CL"));
+        String textoPrecio = enOferta
+                ? "<html>$" + formatoClp.format(Math.round(precioFinal))
+                        + " <font color='gray'><strike>$" + formatoClp.format(Math.round(producto.getPrecio()))
+                        + "</strike></font></html>"
+                : "$" + formatoClp.format(Math.round(producto.getPrecio()));
+        JLabel lblPrecio = new JLabel(textoPrecio);
+        lblPrecio.setFont(new Font("SansSerif", Font.BOLD, 15));
+        lblPrecio.setForeground(AZUL_MARINO);
+
+        JLabel lblStock = new JLabel(sinStock
+                ? "Stock: 0 u. (requiere reposición)"
+                : "Stock: " + producto.getStock() + " u.");
+        lblStock.setFont(new Font("SansSerif", Font.BOLD, 11));
+        lblStock.setForeground(sinStock ? new Color(190, 62, 62) : new Color(35, 130, 85));
+
+        JLabel lblPopularidad = new JLabel("Deseado por " + totalInteresados
+                + (totalInteresados == 1 ? " cliente" : " clientes"));
+        lblPopularidad.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        lblPopularidad.setForeground(TEXTO_CLARO);
+
+        datos.add(lblNombre);
+        datos.add(Box.createVerticalStrut(2));
+        datos.add(lblPrecio);
+        datos.add(Box.createVerticalStrut(2));
+        datos.add(lblStock);
+        datos.add(Box.createVerticalStrut(2));
+        datos.add(lblPopularidad);
+        cuerpo.add(datos, BorderLayout.CENTER);
+
+        tarjeta.add(cuerpo, BorderLayout.CENTER);
+        return tarjeta;
+    }
+
+    private static class GraficoProductosDeseos extends JPanel {
+        private java.util.List<Object[]> ranking = java.util.Collections.emptyList();
+        private int totalClientes = 0;
+        private int totalDeseos = 0;
+        private int productosAgotadosDeseados = 0;
+
+        public GraficoProductosDeseos() {
+            setBackground(SUPERFICIE);
+        }
+
+        public void actualizarDatos(java.util.List<Object[]> nuevoRanking, int clientes, int deseos, int agotados) {
+            this.ranking = nuevoRanking;
+            this.totalClientes = clientes;
+            this.totalDeseos = deseos;
+            this.productosAgotadosDeseados = agotados;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int ancho = getWidth();
+            int alto = getHeight();
+
+            if (ranking.isEmpty()) {
+                g2.setColor(TEXTO_CLARO);
+                g2.setFont(new Font("SansSerif", Font.PLAIN, 14));
+                String msg = "Aún no hay productos deseados para graficar.";
+                int w = g2.getFontMetrics().stringWidth(msg);
+                g2.drawString(msg, (ancho - w) / 2, alto / 2);
+                g2.dispose();
+                return;
+            }
+
+            int maxItems = Math.min(ranking.size(), 8);
+            int maxVotos = (Integer) ranking.get(0)[1];
+            int margenIzq = 6;
+            int margenDer = 10;
+            int alturaPie = 52;
+            int areaBarras = Math.max(180, alto - alturaPie - 12);
+            int espacioFila = Math.min(54, Math.max(38, areaBarras / maxItems));
+            int y = 10;
+
+            for (int i = 0; i < maxItems; i++) {
+                String nombre = (String) ranking.get(i)[0];
+                int votos = (Integer) ranking.get(i)[1];
+                int stock = (Integer) ranking.get(i)[2];
+
+                g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+                g2.setColor(TEXTO);
+                String etiqueta = (i + 1) + ". " + nombre + (stock == 0 ? "  [AGOTADO]" : "");
+                g2.drawString(etiqueta, margenIzq, y + 12);
+
+                int barraY = y + 18;
+                int barraAlto = 16;
+                int barraMaxAncho = Math.max(60, ancho - margenIzq - margenDer - 82);
+
+                g2.setColor(FONDO);
+                g2.fillRoundRect(margenIzq, barraY, barraMaxAncho, barraAlto, 10, 10);
+
+                int barraAncho = Math.max(14, (int) ((double) votos / maxVotos * barraMaxAncho));
+                Color colorBarra = (i == 0) ? new Color(244, 132, 54)
+                        : (stock == 0 ? new Color(190, 62, 62) : (i % 2 == 1 ? AZUL_MARINO : AZUL));
+                g2.setColor(colorBarra);
+                g2.fillRoundRect(margenIzq, barraY, barraAncho, barraAlto, 10, 10);
+
+                g2.setFont(new Font("SansSerif", Font.BOLD, 12));
+                g2.setColor(TEXTO);
+                String textoValor = votos + (votos == 1 ? " deseo" : " deseos");
+                g2.drawString(textoValor, margenIzq + barraMaxAncho + 10, barraY + 13);
+
+                y += espacioFila;
+            }
+
+            
+            int yPie = alto - 38;
+            g2.setColor(new Color(220, 226, 233));
+            g2.drawLine(margenIzq, yPie, ancho - margenDer, yPie);
+
+            g2.setFont(new Font("SansSerif", Font.BOLD, 11));
+            g2.setColor(AZUL_MARINO);
+            g2.drawString("Clientes con deseos: " + totalClientes + "   |   Total guardados: " + totalDeseos,
+                    margenIzq, yPie + 16);
+
+            g2.setFont(new Font("SansSerif", Font.PLAIN, 11));
+            g2.setColor(productosAgotadosDeseados > 0 ? new Color(190, 62, 62) : TEXTO_CLARO);
+            g2.drawString("Productos deseados sin stock: " + productosAgotadosDeseados,
+                    margenIzq, yPie + 32);
+
+            g2.dispose();
+        }
+    }
+
+    private static class RenderizadorTextoMultilinea extends JTextArea implements TableCellRenderer {
+        public RenderizadorTextoMultilinea() {
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setOpaque(true);
+            setFont(new Font("SansSerif", Font.PLAIN, 12));
+            setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                boolean isSelected, boolean hasFocus, int row, int column) {
+            String texto = value == null ? "" : value.toString();
+            setText(texto);
+            setToolTipText(texto.isEmpty() ? null : texto);
+
+            if (isSelected) {
+                setBackground(table.getSelectionBackground());
+                setForeground(table.getSelectionForeground());
+            } else {
+                setBackground(table.getBackground());
+                setForeground(table.getForeground());
+            }
+
+            int anchoColumna = table.getColumnModel().getColumn(column).getWidth();
+            setSize(new Dimension(Math.max(anchoColumna, 220), Short.MAX_VALUE));
+            int alturaNecesaria = Math.max(32, getPreferredSize().height + 6);
+            if (table.getRowHeight(row) < alturaNecesaria) {
+                table.setRowHeight(row, alturaNecesaria);
+            }
+            return this;
+        }
+    }
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new VentanaAdmin().setVisible(true));
     }
 }
- 
