@@ -122,6 +122,43 @@ public final class ServidorTiendaSocket implements AutoCloseable {
         }
     }
 
+    public void notificarReposicion(String idProducto, String nombreProducto,
+                                    int stockAnterior, int stockNuevo) {
+        if (!activo || stockNuevo <= stockAnterior) {
+            return;
+        }
+        for (String correo : GestorIntereses.obtenerCorreosSuscritos(idProducto)) {
+            Set<ClientSession> destinatarios = clientesPorCorreo.get(normalizarCorreo(correo));
+            if (destinatarios == null) {
+                continue;
+            }
+            String mensaje = "RESTOCK|" + codificar(idProducto) + "|"
+                    + codificar(nombreProducto) + "|" + stockNuevo;
+            for (ClientSession cliente : destinatarios) {
+                cliente.enviar(mensaje);
+            }
+            GestorIntereses.eliminarSuscripcion(correo, idProducto);
+        }
+    }
+
+    public void notificarBajaDePrecio(String idProducto, String nombreProducto,
+                                      double precioAnterior, double precioNuevo) {
+        if (!activo || precioNuevo >= precioAnterior) {
+            return;
+        }
+        for (String correo : GestorIntereses.obtenerCorreosConDeseo(idProducto)) {
+            Set<ClientSession> destinatarios = clientesPorCorreo.get(normalizarCorreo(correo));
+            if (destinatarios == null) {
+                continue;
+            }
+            String mensaje = "PRICE_DROP|" + codificar(idProducto) + "|"
+                    + codificar(nombreProducto) + "|" + precioAnterior + "|" + precioNuevo;
+            for (ClientSession cliente : destinatarios) {
+                cliente.enviar(mensaje);
+            }
+        }
+    }
+
     private void actualizarIdsPublicados() {
         idsPublicados.clear();
         for (Producto producto : inventario.getListaProductos()) {
@@ -191,7 +228,45 @@ public final class ServidorTiendaSocket implements AutoCloseable {
             procesarSolicitudPedidos(mensaje, cliente);
             return;
         }
+        if (mensaje.startsWith("IDENTIFY|")) {
+            procesarIdentificacion(mensaje, cliente);
+            return;
+        }
         cliente.enviar("ERROR|Comando no reconocido");
+    }
+
+    private void procesarIdentificacion(String mensaje, ClientSession cliente) {
+        String[] campos = mensaje.split("\\|", -1);
+        if (campos.length != 2) {
+            cliente.enviar("ERROR|La identificación del usuario no es válida.");
+            return;
+        }
+        String correo = decodificarSeguro(campos[1]).trim();
+        if (correo.isBlank()) {
+            if (cliente.correo != null && !cliente.correo.isBlank()) {
+                Set<ClientSession> anteriores = clientesPorCorreo.get(normalizarCorreo(cliente.correo));
+                if (anteriores != null) {
+                    anteriores.remove(cliente);
+                    if (anteriores.isEmpty()) {
+                        clientesPorCorreo.remove(normalizarCorreo(cliente.correo), anteriores);
+                    }
+                }
+            }
+            cliente.correo = "";
+            return;
+        }
+        if (cliente.correo != null && !cliente.correo.isBlank()
+                && !normalizarCorreo(cliente.correo).equals(normalizarCorreo(correo))) {
+            Set<ClientSession> anteriores = clientesPorCorreo.get(normalizarCorreo(cliente.correo));
+            if (anteriores != null) {
+                anteriores.remove(cliente);
+                if (anteriores.isEmpty()) {
+                    clientesPorCorreo.remove(normalizarCorreo(cliente.correo), anteriores);
+                }
+            }
+        }
+        cliente.correo = correo;
+        registrarCorreo(cliente, correo);
     }
 
     private void enviarSnapshot(ClientSession cliente) {

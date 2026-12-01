@@ -31,6 +31,9 @@ public final class ClienteTiendaSocket implements AutoCloseable {
         default void alPedidoCliente(String[] pedido) {}
         default void alPedidosClienteCargados() {}
         default void alEstadoPedido(String ticket, String estado) {}
+        default void alReposicion(String idProducto, String nombreProducto, int stock) {}
+        default void alBajaDePrecio(String idProducto, String nombreProducto,
+                                    double precioAnterior, double precioNuevo) {}
     }
 
     private final Escucha escucha;
@@ -136,6 +139,16 @@ public final class ClienteTiendaSocket implements AutoCloseable {
         }
     }
 
+    public synchronized void identificarUsuario(String correo) throws IOException {
+        if (!estaConectado() || salida == null) {
+            return;
+        }
+        salida.println("IDENTIFY|" + codificar(correo == null ? "" : correo));
+        if (salida.checkError()) {
+            throw new IOException("No se pudo identificar al usuario con el servidor ADMIN.");
+        }
+    }
+
     private void escuchar() {
         try (BufferedReader entrada = new BufferedReader(new InputStreamReader(
                 socket.getInputStream(), StandardCharsets.UTF_8))) {
@@ -226,6 +239,16 @@ public final class ClienteTiendaSocket implements AutoCloseable {
         }
         if (campos.length == 3 && "ORDER_STATUS".equals(campos[0])) {
             escucha.alEstadoPedido(decodificar(campos[1]), decodificar(campos[2]));
+            return;
+        }
+        if (campos.length == 4 && "RESTOCK".equals(campos[0])) {
+            escucha.alReposicion(decodificar(campos[1]), decodificar(campos[2]),
+                    Integer.parseInt(campos[3]));
+            return;
+        }
+        if (campos.length == 5 && "PRICE_DROP".equals(campos[0])) {
+            escucha.alBajaDePrecio(decodificar(campos[1]), decodificar(campos[2]),
+                    Double.parseDouble(campos[3]), Double.parseDouble(campos[4]));
             return;
         }
         if (campos.length == 3 && "AI_RESPONSE".equals(campos[0])) {

@@ -197,6 +197,13 @@ public class VentanaUsuario extends JFrame {
             }
             usuario = autenticado;
             GestorIntereses.cargarDeseos(usuario);
+            if (clienteSocket != null) {
+                try {
+                    clienteSocket.identificarUsuario(usuario.getCorreo());
+                } catch (IOException ex) {
+                    JOptionPane.showMessageDialog(this, "No se pudo registrar tu sesión con ADMIN.");
+                }
+            }
             mostrarCatalogo();
         });
         crearCuenta.addActionListener(e -> mostrarRegistro(campoCorreo, campoContrasenia));
@@ -383,6 +390,14 @@ public class VentanaUsuario extends JFrame {
             JButton btnCerrarSesion = new JButton("Cerrar sesión");
             estilizarBoton(btnCerrarSesion, DORADO, TEXTO);
             btnCerrarSesion.addActionListener(e -> {
+                if (clienteSocket != null) {
+                    try {
+                        clienteSocket.identificarUsuario("");
+                    } catch (IOException ex) {
+                        System.err.println("No se pudo cerrar la identificación con ADMIN: "
+                                + ex.getMessage());
+                    }
+                }
                 usuario = null;
                 carrito.vaciarCarrito();
                 carrito = new Carrito();
@@ -1748,6 +1763,14 @@ private JPanel crearTarjeta(Producto producto) {
             public void alConectar() {
                 SwingUtilities.invokeLater(() -> {
                     sincronizacionInicial = false;
+                    if (usuario != null) {
+                        try {
+                            referenciaCliente[0].identificarUsuario(usuario.getCorreo());
+                        } catch (IOException ex) {
+                            System.err.println("No se pudo identificar al usuario con ADMIN: "
+                                    + ex.getMessage());
+                        }
+                    }
                 });
             }
 
@@ -1916,6 +1939,32 @@ private JPanel crearTarjeta(Producto producto) {
                                 "El pedido " + ticket + " cambió a " + estado + ".",
                                 "Actualización de pedido", JOptionPane.INFORMATION_MESSAGE);
                     }
+                });
+            }
+
+            @Override
+            public void alReposicion(String idProducto, String nombreProducto, int stock) {
+                SwingUtilities.invokeLater(() -> {
+                    if (usuario != null) {
+                        GestorIntereses.eliminarRegistro("suscripciones.csv",
+                                usuario.getCorreo(), idProducto);
+                    }
+                    JOptionPane.showMessageDialog(VentanaUsuario.this,
+                            nombreProducto + " ya está disponible. Stock actual: " + stock + ".",
+                            "Producto repuesto", JOptionPane.INFORMATION_MESSAGE);
+                    actualizarVista();
+                });
+            }
+
+            @Override
+            public void alBajaDePrecio(String idProducto, String nombreProducto,
+                                       double precioAnterior, double precioNuevo) {
+                SwingUtilities.invokeLater(() -> {
+                    JOptionPane.showMessageDialog(VentanaUsuario.this,
+                            nombreProducto + " bajó de " + formatearPrecio(precioAnterior)
+                                    + " a " + formatearPrecio(precioNuevo) + ".",
+                            "Baja de precio", JOptionPane.INFORMATION_MESSAGE);
+                    actualizarVista();
                 });
             }
 

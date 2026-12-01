@@ -928,8 +928,12 @@ public class VentanaAdmin extends JFrame {
                 throw new IllegalArgumentException();
             }
  
-            inventario.agregarProducto(new Producto(inventario.generarNuevoId(), nombre, precio, stock,
-                    categoriaIngresada()));
+            Producto nuevo = new Producto(inventario.generarNuevoId(), nombre, precio, stock,
+                    categoriaIngresada());
+            inventario.agregarProducto(nuevo);
+            if (nuevo.getStock() > 0) {
+                servidorSocket.notificarReposicion(nuevo.getId(), nuevo.getNombre(), 0, nuevo.getStock());
+            }
             servidorSocket.publicarInventario();
             actualizarVista();
             limpiarCampos();
@@ -946,13 +950,22 @@ public class VentanaAdmin extends JFrame {
             return;
         }
  
+        Producto anterior = inventario.buscarProducto(id);
+        double precioAnterior = anterior == null ? -1 : anterior.getPrecio();
+        int stockAnterior = anterior == null ? -1 : anterior.getStock();
         try {
             String nombre = txtNombre.getText().trim();
             double precio = Double.parseDouble(txtPrecio.getText().trim());
             int stock = Integer.parseInt(txtCantidad.getText().trim());
+            if (anterior == null) {
+                throw new IllegalArgumentException();
+            }
             if (!inventario.actualizarProducto(id, nombre, precio, stock, categoriaIngresada())) {
                 throw new IllegalArgumentException();
             }
+            Producto actualizado = inventario.buscarProducto(id);
+            servidorSocket.notificarReposicion(id, nombre, stockAnterior, stock);
+            servidorSocket.notificarBajaDePrecio(id, nombre, precioAnterior, precio);
             servidorSocket.publicarInventario();
             actualizarVista();
             limpiarCampos();
@@ -1113,6 +1126,11 @@ public class VentanaAdmin extends JFrame {
         JLabel stock = new JLabel("Stock: " + producto.getStock());
         stock.setFont(new Font("SansSerif", Font.BOLD, 12));
         stock.setForeground(producto.getStock() > 0 ? new Color(35, 130, 85) : new Color(190, 62, 62));
+        int esperando = GestorIntereses.contarSuscriptores(producto.getId());
+        int deseos = GestorIntereses.contarDeseos(producto.getId());
+        JLabel intereses = new JLabel(esperando + " esperando reposición | " + deseos + " en deseos");
+        intereses.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        intereses.setForeground(esperando > 0 ? new Color(190, 62, 62) : TEXTO_CLARO);
         detalles.add(id);
         detalles.add(Box.createVerticalStrut(4));
         detalles.add(nombre);
@@ -1122,6 +1140,8 @@ public class VentanaAdmin extends JFrame {
         detalles.add(precio);
         detalles.add(Box.createVerticalStrut(4));
         detalles.add(stock);
+        detalles.add(Box.createVerticalStrut(4));
+        detalles.add(intereses);
         tarjeta.add(detalles, BorderLayout.CENTER);
  
         MouseAdapter selector = new MouseAdapter() {

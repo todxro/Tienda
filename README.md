@@ -30,6 +30,9 @@ catálogo, compra, consultas de productos e inicio de la aplicación.
 - ADMIN puede crear cupones y ofertas temporales. Las ofertas por producto usan un precio fijo;
   las ofertas por categoría aplican un porcentaje. Si ambas coinciden, prevalece la oferta del
   producto. El cupón se calcula después de la oferta.
+- Lista de deseos y reposición: el cliente puede marcar favoritos y suscribirse a productos sin
+  stock. ADMIN muestra cuántos clientes esperan reposición y cuántos tienen el producto en deseos.
+  Al reponer stock o bajar el precio se envían avisos por socket al cliente identificado.
 
 ### Archivos y recursos
 - `inventario.csv`, `ventas.csv`, `cupones.csv`, `ofertas.csv`, `tarifas_envio.csv` y
