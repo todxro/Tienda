@@ -10,7 +10,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-// Administra los productos en memoria y sincroniza sus cambios con inventario.csv.
+// Índice: 14-20 datos; 27-58 CRUD básico; 61-97 ajustes atómicos; 125-151 actualización;
+// 153-202 sincronización remota; 204-421 búsqueda, filtros, orden y persistencia CSV.
 public class Inventario {
     // productos disponibles en el inventario
     private ArrayList<Producto> listaProductos;

@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// Cliente que recibe las actualizaciones de catálogo publicadas por ADMIN.
+// Índice: 18-36 interfaz de eventos; 38-99 conexión; 101-149 pedidos/identificación;
+// 151-224 lectura y traducción de mensajes; 225-310 protocolo y cierre.
 public final class ClienteTiendaSocket implements AutoCloseable {
     public interface Escucha {
         void alConectar();

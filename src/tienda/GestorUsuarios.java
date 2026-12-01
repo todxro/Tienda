@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 
 // Registra, valida y carga las cuentas de usuario desde usuarios.csv.
+// Índice: registro, autenticación y carga/persistencia de cuentas en usuarios.csv.
 public class GestorUsuarios {
     // archivo donde se guardan los usuarios
     private static final String RUTA_ARCHIVO = "usuarios.csv";

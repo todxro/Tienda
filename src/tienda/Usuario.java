@@ -3,6 +3,7 @@ package tienda;
 import java.util.ArrayList;
 
 // Cuenta de cliente que conserva su propio carrito y lista de deseos.
+// Modelo de usuario registrado: carrito privado y lista de IDs deseados.
 public class Usuario extends Cuenta {
     private Carrito carrito;
     private ArrayList<String> listaDeseos;

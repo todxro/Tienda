@@ -52,15 +52,18 @@ import javax.swing.table.TableRowSorter;
 
  
  
-// Reúne las vistas y acciones con las que administración mantiene la tienda.
-// Índice por línea:
-// - Inicio y navegación: constructor VentanaAdmin (88), mostrarVentas (512)
-// - Productos e imágenes: seleccionarImagenProducto (250), agregarProducto (575),
-//   actualizarProducto (594), borrarProducto (616), idSeleccionado (633), cargarSeleccion (642)
-// - Interfaz y formularios: estilizarBotonStock (532), agregarCampo (540), agregarBoton (560),
-//   actualizarVista (657), refrescarTabla (661), categoriaIngresada (671), limpiarCampos (676),
-//   mostrarSeleccion (684), mostrarDatosInvalidos (689)
-// - Inicio de la aplicación: main (695)
+/*
+ * ÍNDICE DE VentanaAdmin
+ * - Líneas 64-468: constructor, navegación y construcción de paneles.
+ * - Líneas 469-517: selección y carga de imágenes.
+ * - Líneas 518-635: historial de ventas, estados y cancelación.
+ * - Líneas 636-768: administración de cupones y ofertas temporales.
+ * - Líneas 769-844: tarifas de envío y monto mínimo gratis.
+ * - Líneas 845-920: estilos y utilidades de formularios.
+ * - Líneas 921-1007: agregar, editar y eliminar productos.
+ * - Líneas 1008-1178: refresco de tarjetas e interfaz de inventario.
+ * - Líneas 1193-1219: clase auxiliar y punto de entrada main.
+ */
 public class VentanaAdmin extends JFrame {
     private static final Color AZUL = new Color(50, 116, 174);
     private static final Color AZUL_MARINO = new Color(22, 50, 78);

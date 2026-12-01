@@ -1,6 +1,7 @@
 package tienda;
 
 // Representa un artículo del catálogo junto con su precio y existencias.
+// Modelo de producto: ID, nombre, precio, stock y categoría.
 public class Producto {
     // datos que identifican al producto
     private String id;

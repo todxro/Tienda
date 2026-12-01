@@ -21,7 +21,8 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-// Guarda las ventas y consulta el historial persistido en ventas.csv.
+// Índice: 25-89 persistencia/tickets; 91-151 consultas; 153-218 estados/cancelación;
+// 220-296 restauración de stock; 298-355 soporte CSV/rollback; 357-402 compatibilidad CSV.
 public class GestorVentas {
     private static final String RUTA_ARCHIVO = "ventas.csv";
     private static final String ENCABEZADO = "numeroTicket,fecha,rutCliente,nombreCliente,correoCliente,"

@@ -2,6 +2,7 @@ package tienda;
 
 import java.time.LocalDate;
 
+// Modelo de oferta temporal: objetivo producto/categoría, tipo, valor y vigencia.
 public final class Oferta {
     public static final String PRODUCTO = "PRODUCTO";
     public static final String CATEGORIA = "CATEGORIA";

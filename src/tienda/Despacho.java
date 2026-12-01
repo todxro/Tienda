@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
+// Modelo de despacho: modalidad, dirección, tarifa, envío gratis y fecha estimada.
 public class Despacho {
     public static final String RETIRO_TIENDA = "Retiro en tienda";
     public static final String DESPACHO_DOMICILIO = "Despacho a domicilio";

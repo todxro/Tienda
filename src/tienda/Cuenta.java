@@ -1,6 +1,7 @@
 package tienda;
 
 // Agrupa los datos personales compartidos por usuarios y administradores.
+// Modelo base de cuenta: datos personales, credenciales y getters utilizados por usuarios.
 public class Cuenta {
     // datos generales de una cuenta
     private String nombre;

@@ -3,6 +3,7 @@ package tienda;
 import java.time.LocalDate;
 
 // cupon de descuento que crea el admin y que el cliente aplica en su carrito
+// Modelo de cupón: código, tipo de descuento, vigencia, límites y usos realizados.
 public class Cupon {
     // tipos de descuento posibles
     public static final String PORCENTAJE = "PORCENTAJE";

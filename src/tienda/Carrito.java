@@ -2,7 +2,9 @@ package tienda;
 
 import java.util.ArrayList;
 
-// Mantiene los productos elegidos y sus cantidades durante una compra.
+// Índice: 6-70 reserva y retiro de unidades; 75-119 consulta de productos;
+// 124-166 cupones y despacho; 168-214 descuentos, envío, IVA y total;
+// 217-243 finalización y vaciado del carrito.
 public class Carrito {
 
 // productos que fueron agregados

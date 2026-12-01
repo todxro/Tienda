@@ -5,6 +5,7 @@ import javax.swing.JOptionPane;
 import javax.swing.Timer;
 
 // Cuenta regresiva de la reserva del carrito
+// Temporizador Swing del carrito: cuenta regresiva, aviso previo y liberación al vencer.
 public class Temporizador {
     private static final int AVISO_SEGUNDOS = 60; // 1 minuto antes
 

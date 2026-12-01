@@ -18,10 +18,24 @@ import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 
-// Presenta el catálogo, la compra, el inicio de sesión y las consultas de productos con Gemini.
-// Métodos principales: crearPanelLogin, mostrarRegistro, mostrarCatalogo, crearPanelBusqueda,
-// crearPanelCatalogo, crearTarjeta, consultarProducto, mostrarVentanaChat, mostrarCuenta,
-// mostrarCarrito, agregarAlCarrito, comprarProductos y actualizarVista.
+/*
+ * ÍNDICE DE VentanaUsuario
+ * - Líneas 149-218: inicio de sesión y autenticación.
+ * - Líneas 219-261: formulario de registro y filtro de RUT.
+ * - Líneas 262-413: catálogo, búsqueda y barra principal.
+ * - Líneas 414-470: datos de la cuenta.
+ * - Líneas 506-643: chat general con Gemini y recomendaciones.
+ * - Líneas 644-842: catálogo visual y consulta de producto con Gemini.
+ * - Líneas 911-1239: ventana y panel del carrito.
+ * - Líneas 1240-1288: utilidades de formato, tarjetas y lista de productos.
+ * - Líneas 1294-1387: confirmación y envío del pedido a ADMIN.
+ * - Líneas 1388-1459: actualización de stock, descuentos, envío, IVA y total.
+ * - Líneas 1460-1548: regiones de envío y fecha estimada.
+ * - Líneas 1549-1605: lista de deseos.
+ * - Líneas 1606-1714: pedidos del cliente y comprobante.
+ * - Líneas 1750-2019: conexión socket, eventos IA/pedidos/notificaciones.
+ * - Líneas 2022-2044: validación de IPv4 y inicio de la aplicación.
+ */
 public class VentanaUsuario extends JFrame {
     private static final String IP_ADMIN = "192.168.1.158"; //poner ip no olvidar ._.
     private static final Color AZUL        = new Color(34, 96, 176);

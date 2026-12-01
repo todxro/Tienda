@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 
 // Conserva los datos de una compra y los prepara para guardarlos como CSV.
+// Modelo y serialización CSV de una venta: ticket, cliente, totales, envío y estado.
 public class Venta {
     private String idVenta;
     private Date fecha;

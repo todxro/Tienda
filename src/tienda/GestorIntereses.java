@@ -4,7 +4,8 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 
-// administra la persistencia de las listas de deseos y alertas de stock
+// Índice: carga y escritura de deseos/suscripciones; conteo de esperas;
+// eliminación sin duplicados y persistencia sincronizada en CSV.
 public class GestorIntereses {
     private static final String ARCHIVO_DESEOS = "deseos.csv";
     private static final String ARCHIVO_SUSCRIPCIONES = "suscripciones.csv";

@@ -18,6 +18,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+// Índice: 21-68 servidor; 73-160 publicaciones/notificaciones; 162-282 conexiones y snapshot;
+// 284-352 consultas IA; 353-487 registro de pedidos; 489-557 solicitudes de pedidos;
+// 559-643 identificación y utilidades; 645-663 cierre del servidor.
 public final class ServidorTiendaSocket implements AutoCloseable {
     public static final int PUERTO_PREDETERMINADO = 25565;
     private static final double TASA_IVA = 0.19;

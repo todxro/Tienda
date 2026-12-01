@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // lee y guarda los cupones en cupones.csv
+// Índice: carga/persistencia de cupones; búsqueda; creación; registro y reversión de usos.
 public class GestorCupones {
     private static final String RUTA_ARCHIVO = "cupones.csv";
     private static final String ENCABEZADO = "codigo,tipo,valor,fechaVencimiento,usosMaximos,usosRealizados";

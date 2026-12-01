@@ -1,6 +1,7 @@
 package tienda;
 
 
+// Modelo de dirección: receptor, calle, comuna y región, con validación completa.
 public class Direccion {
     private String nombreReceptor;
     private String calle;

@@ -1,6 +1,7 @@
 package tienda;
 
 // estados por los que pasa un pedido, en este orden
+// Estados del pedido, transición siguiente y regla de cancelación antes del despacho.
 public enum EstadoPedido {
     PENDIENTE("Pendiente"),
     PREPARANDO("En preparación"),

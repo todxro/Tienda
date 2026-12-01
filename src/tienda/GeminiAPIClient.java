@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// Cliente HTTP estándar: lectura segura de API key, llamada REST, timeout y parser JSON propio.
 public final class GeminiAPIClient {
     private static final int MAX_INTENTOS = 4;
     private static final long[] ESPERAS_REINTENTO_MS = {2000, 5000, 10000};

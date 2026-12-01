@@ -8,6 +8,8 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
+// Índice: carga de tarifas y monto mínimo gratis; búsqueda y CRUD de regiones;
+// persistencia en tarifas_envio.csv y config_envio.txt.
 public class GestorEnvios {
     private static final String ARCHIVO_TARIFAS = "tarifas_envio.csv";
     private static final String ARCHIVO_CONFIG = "config_envio.txt";

@@ -1,5 +1,6 @@
 package tienda;
 
+// Modelo de tarifa: región, costo y plazo estimado en días hábiles.
 public class TarifaEnvio {
     private String region;
     private double costo;

@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+// Índice: carga y persistencia en ofertas.csv; vigencia y prioridad producto/categoría;
+// CRUD de ofertas temporales.
 public class GestorOfertas {
     private static final Path ARCHIVO = Path.of("ofertas.csv");
     private static final String ENCABEZADO = "tipoObjetivo,objetivo,tipoOferta,valor,fechaInicio,fechaFin";
