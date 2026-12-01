@@ -20,21 +20,21 @@ import javax.swing.text.DocumentFilter;
 
 /*
  * ÍNDICE DE VentanaUsuario
- * - Líneas 149-218: inicio de sesión y autenticación.
- * - Líneas 219-261: formulario de registro y filtro de RUT.
- * - Líneas 262-413: catálogo, búsqueda y barra principal.
- * - Líneas 414-470: datos de la cuenta.
- * - Líneas 506-643: chat general con Gemini y recomendaciones.
- * - Líneas 644-842: catálogo visual y consulta de producto con Gemini.
- * - Líneas 911-1239: ventana y panel del carrito.
- * - Líneas 1240-1288: utilidades de formato, tarjetas y lista de productos.
- * - Líneas 1294-1387: confirmación y envío del pedido a ADMIN.
- * - Líneas 1388-1459: actualización de stock, descuentos, envío, IVA y total.
- * - Líneas 1460-1548: regiones de envío y fecha estimada.
- * - Líneas 1549-1605: lista de deseos.
- * - Líneas 1606-1714: pedidos del cliente y comprobante.
- * - Líneas 1750-2019: conexión socket, eventos IA/pedidos/notificaciones.
- * - Líneas 2022-2044: validación de IPv4 y inicio de la aplicación.
+ * - Líneas 171-240: inicio de sesión y autenticación.
+ * - Líneas 241-283: registro de usuarios y filtro de RUT.
+ * - Líneas 284-431: catálogo, búsqueda y barra principal.
+ * - Líneas 432-523: cuenta, ayuda y ajustes de ventana.
+ * - Líneas 524-661: chat general con Gemini y recomendaciones.
+ * - Líneas 662-928: catálogo visual, imágenes y consultas de producto con Gemini.
+ * - Líneas 930-1434: ventana del carrito y lista de deseos lateral.
+ * - Líneas 1435-1503: formato, tarjetas del catálogo y agregar productos.
+ * - Líneas 1504-1582: confirmación y envío del pedido a ADMIN.
+ * - Líneas 1583-1655: sincronización del carrito, inventario y totales.
+ * - Líneas 1656-1744: regiones de envío y fecha estimada.
+ * - Líneas 1745-1853: pedidos del cliente y comprobante.
+ * - Líneas 1854-1888: aplicación y retiro de cupones.
+ * - Líneas 1889-2160: conexión socket y eventos de IA, pedidos y notificaciones.
+ * - Líneas 2161-2182: validación de IPv4 e inicio de la aplicación.
  */
 public class VentanaUsuario extends JFrame {
     private static final String IP_ADMIN = "192.168.1.158"; //poner ip no olvidar ._.
@@ -62,6 +62,14 @@ public class VentanaUsuario extends JFrame {
     private JPanel grillaCatalogo;
     private JTable tablaCarrito;
     private DefaultTableModel modeloCarrito;
+    private JTable tablaDeseosCarrito;
+    private DefaultTableModel modeloDeseosCarrito;
+    private JPanel contenidoDeseosCarrito;
+    private CardLayout tarjetasDeseosCarrito;
+    private JLabel tituloDeseosCarrito;
+    private JLabel mensajeDeseosCarrito;
+    private JButton botonAgregarDeseoCarrito;
+    private JButton botonQuitarDeseoCarrito;
     private JLabel cantidadProductosCarrito;
     private JLabel valorSubtotalCarrito;
     private JLabel valorIVACarrito;
@@ -378,10 +386,6 @@ public class VentanaUsuario extends JFrame {
         estilizarBoton(btnCuenta, DORADO, TEXTO);
         btnCuenta.addActionListener(e -> mostrarCuenta());
         busqueda.add(btnCuenta);
-        JButton btnDeseos = new JButton("★ Lista de Deseos");
-        estilizarBoton(btnDeseos, DORADO, TEXTO);
-        btnDeseos.addActionListener(e -> mostrarVentanaDeseos());
-        busqueda.add(btnDeseos);
         JButton btnPedidos = new JButton("Mis pedidos");
         estilizarBoton(btnPedidos, DORADO, TEXTO);
         btnPedidos.addActionListener(e -> mostrarMisPedidos());
@@ -1054,7 +1058,22 @@ private JPanel crearTarjeta(Producto producto) {
         contenidoCarrito.add(scroll, "productos");
         contenidoCarrito.add(vacio, "vacio");
         centro.add(contenidoCarrito, BorderLayout.CENTER);
-        panel.add(centro, BorderLayout.CENTER);
+
+        JPanel zonaContenido = new JPanel(new GridBagLayout());
+        zonaContenido.setOpaque(false);
+        GridBagConstraints restricciones = new GridBagConstraints();
+        restricciones.gridy = 0;
+        restricciones.fill = GridBagConstraints.BOTH;
+        restricciones.weighty = 1;
+        restricciones.gridx = 0;
+        restricciones.weightx = 0.68;
+        restricciones.insets = new Insets(0, 0, 0, 8);
+        zonaContenido.add(centro, restricciones);
+        restricciones.gridx = 1;
+        restricciones.weightx = 0.32;
+        restricciones.insets = new Insets(0, 8, 0, 0);
+        zonaContenido.add(crearPanelDeseosCarrito(), restricciones);
+        panel.add(zonaContenido, BorderLayout.CENTER);
 
         JPanel inferior = new JPanel(new BorderLayout(12, 14));
         inferior.setBackground(FONDO);
@@ -1251,6 +1270,167 @@ private JPanel crearTarjeta(Producto producto) {
         return panel;
     }
 
+    private JPanel crearPanelDeseosCarrito() {
+        JPanel panel = new JPanel(new BorderLayout(8, 10));
+        panel.setBackground(MARFIL);
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(215, 203, 184)),
+                BorderFactory.createEmptyBorder(12, 12, 12, 12)));
+
+        JPanel encabezado = new JPanel();
+        encabezado.setBackground(MARFIL);
+        encabezado.setLayout(new BoxLayout(encabezado, BoxLayout.Y_AXIS));
+        tituloDeseosCarrito = new JLabel("Lista de deseos");
+        tituloDeseosCarrito.setFont(new Font("SansSerif", Font.BOLD, 18));
+        tituloDeseosCarrito.setForeground(TEXTO);
+        JLabel subtitulo = new JLabel("Tus productos favoritos");
+        subtitulo.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        subtitulo.setForeground(TEXTO_CLARO);
+        encabezado.add(tituloDeseosCarrito);
+        encabezado.add(Box.createVerticalStrut(4));
+        encabezado.add(subtitulo);
+        panel.add(encabezado, BorderLayout.NORTH);
+
+        modeloDeseosCarrito = new DefaultTableModel(
+                new Object[] {"ID", "Producto", "Precio", "Stock"}, 0) {
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+        tablaDeseosCarrito = new JTable(modeloDeseosCarrito);
+        tablaDeseosCarrito.setRowHeight(34);
+        tablaDeseosCarrito.setBackground(MARFIL);
+        tablaDeseosCarrito.setForeground(TEXTO);
+        tablaDeseosCarrito.setSelectionBackground(new Color(220, 232, 244));
+        tablaDeseosCarrito.setSelectionForeground(TEXTO);
+        tablaDeseosCarrito.setShowVerticalLines(false);
+        tablaDeseosCarrito.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tablaDeseosCarrito.getTableHeader().setBackground(AZUL_MARINO);
+        tablaDeseosCarrito.getTableHeader().setForeground(MARFIL);
+        tablaDeseosCarrito.getTableHeader().setFont(new Font("SansSerif", Font.BOLD, 12));
+        tablaDeseosCarrito.removeColumn(tablaDeseosCarrito.getColumnModel().getColumn(0));
+        tablaDeseosCarrito.getColumnModel().getColumn(0).setPreferredWidth(180);
+        tablaDeseosCarrito.getColumnModel().getColumn(1).setPreferredWidth(90);
+        tablaDeseosCarrito.getColumnModel().getColumn(2).setPreferredWidth(55);
+        JScrollPane scrollDeseos = new JScrollPane(tablaDeseosCarrito);
+        scrollDeseos.setBorder(BorderFactory.createEmptyBorder());
+        scrollDeseos.getViewport().setBackground(MARFIL);
+
+        tarjetasDeseosCarrito = new CardLayout();
+        contenidoDeseosCarrito = new JPanel(tarjetasDeseosCarrito);
+        contenidoDeseosCarrito.setBackground(MARFIL);
+        contenidoDeseosCarrito.add(scrollDeseos, "productos");
+        JPanel panelVacioDeseos = new JPanel(new GridBagLayout());
+        panelVacioDeseos.setBackground(MARFIL);
+        mensajeDeseosCarrito = new JLabel("Tu lista de deseos está vacía", SwingConstants.CENTER);
+        mensajeDeseosCarrito.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        mensajeDeseosCarrito.setForeground(TEXTO_CLARO);
+        panelVacioDeseos.add(mensajeDeseosCarrito);
+        contenidoDeseosCarrito.add(panelVacioDeseos, "vacio");
+        panel.add(contenidoDeseosCarrito, BorderLayout.CENTER);
+
+        JPanel acciones = new JPanel(new GridLayout(2, 1, 0, 6));
+        acciones.setBackground(MARFIL);
+        botonAgregarDeseoCarrito = new JButton("Agregar al carrito");
+        estilizarBoton(botonAgregarDeseoCarrito, AMARILLO, TEXTO);
+        botonAgregarDeseoCarrito.addActionListener(e -> agregarDeseoSeleccionadoAlCarrito());
+        botonQuitarDeseoCarrito = new JButton("Quitar de deseos");
+        estilizarBoton(botonQuitarDeseoCarrito, SUPERFICIE, TEXTO);
+        botonQuitarDeseoCarrito.addActionListener(e -> quitarDeseoSeleccionado());
+        acciones.add(botonAgregarDeseoCarrito);
+        acciones.add(botonQuitarDeseoCarrito);
+        panel.add(acciones, BorderLayout.SOUTH);
+
+        tablaDeseosCarrito.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                actualizarBotonesDeseosCarrito();
+            }
+        });
+        return panel;
+    }
+
+    private void actualizarListaDeseosCarrito() {
+        if (modeloDeseosCarrito == null) {
+            return;
+        }
+        modeloDeseosCarrito.setRowCount(0);
+        if (usuario != null) {
+            for (String idProducto : usuario.getListaDeseos()) {
+                Producto producto = inventario.buscarProducto(idProducto);
+                if (producto != null) {
+                    modeloDeseosCarrito.addRow(new Object[] {
+                        producto.getId(),
+                        producto.getNombre(),
+                        formatearPrecio(gestorOfertas.obtenerPrecio(producto)),
+                        producto.getStock()
+                    });
+                }
+            }
+        }
+
+        int cantidad = modeloDeseosCarrito.getRowCount();
+        tituloDeseosCarrito.setText("Lista de deseos (" + cantidad + ")");
+        mensajeDeseosCarrito.setText(usuario == null
+                ? "<html><div style='text-align:center'>Inicia sesión para ver<br>tus productos favoritos.</div></html>"
+                : "Tu lista de deseos está vacía");
+        tarjetasDeseosCarrito.show(contenidoDeseosCarrito, cantidad == 0 ? "vacio" : "productos");
+        actualizarBotonesDeseosCarrito();
+    }
+
+    private void actualizarBotonesDeseosCarrito() {
+        if (tablaDeseosCarrito == null) {
+            return;
+        }
+        int fila = tablaDeseosCarrito.getSelectedRow();
+        boolean haySeleccion = usuario != null && fila >= 0;
+        boolean tieneStock = false;
+        if (haySeleccion) {
+            int filaModelo = tablaDeseosCarrito.convertRowIndexToModel(fila);
+            String idProducto = modeloDeseosCarrito.getValueAt(filaModelo, 0).toString();
+            Producto producto = inventario.buscarProducto(idProducto);
+            tieneStock = producto != null && producto.getStock() > 0;
+        }
+        botonAgregarDeseoCarrito.setEnabled(haySeleccion && tieneStock && idPedidoPendiente == null);
+        botonQuitarDeseoCarrito.setEnabled(haySeleccion);
+    }
+
+    private void agregarDeseoSeleccionadoAlCarrito() {
+        int fila = tablaDeseosCarrito.getSelectedRow();
+        if (usuario == null || fila < 0) {
+            return;
+        }
+        int filaModelo = tablaDeseosCarrito.convertRowIndexToModel(fila);
+        String idProducto = modeloDeseosCarrito.getValueAt(filaModelo, 0).toString();
+        Producto producto = inventario.buscarProducto(idProducto);
+        if (producto == null || producto.getStock() <= 0) {
+            JOptionPane.showMessageDialog(ventanaActiva(), "Este producto no tiene stock disponible.");
+            actualizarVista();
+            return;
+        }
+
+        int cantidadAnterior = carrito.getCantidad(idProducto);
+        campoCantidad.setText("1");
+        agregarAlCarrito(producto);
+        if (carrito.getCantidad(idProducto) > cantidadAnterior) {
+            usuario.quitarDeseo(idProducto);
+            GestorIntereses.eliminarRegistro("deseos.csv", usuario.getCorreo(), idProducto);
+            actualizarVista();
+        }
+    }
+
+    private void quitarDeseoSeleccionado() {
+        int fila = tablaDeseosCarrito.getSelectedRow();
+        if (usuario == null || fila < 0) {
+            return;
+        }
+        int filaModelo = tablaDeseosCarrito.convertRowIndexToModel(fila);
+        String idProducto = modeloDeseosCarrito.getValueAt(filaModelo, 0).toString();
+        usuario.quitarDeseo(idProducto);
+        GestorIntereses.eliminarRegistro("deseos.csv", usuario.getCorreo(), idProducto);
+        actualizarVista();
+    }
+
     private String formatearPrecio(double monto) {
         return "$" + NumberFormat.getIntegerInstance(new Locale("es", "CL"))
                 .format(Math.round(monto));
@@ -1442,6 +1622,7 @@ private JPanel crearTarjeta(Producto producto) {
                 });
             }
         }
+        actualizarListaDeseosCarrito();
 
         double costoEnvio = calcularCostoEnvioActual();
         if (valorSubtotalCarrito != null && valorOfertaCarrito != null
@@ -1560,62 +1741,6 @@ private JPanel crearTarjeta(Producto producto) {
         }
         return fecha;
     }
-    private void mostrarVentanaDeseos() {
-        if (usuario == null) {
-            JOptionPane.showMessageDialog(this, "Inicia sesión para ver tu lista de deseos.");
-            return;
-        }
-
-        JDialog ventanaDeseos = new JDialog(this, "Lista de Deseos", true);
-        ventanaDeseos.setSize(500, 400);
-        ventanaDeseos.setLocationRelativeTo(this);
-        ventanaDeseos.setLayout(new BorderLayout(10, 10));
-
-        DefaultTableModel modeloDeseos = new DefaultTableModel(new Object[]{"ID", "Producto", "Precio", "Stock"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) { return false; }
-        };
-        JTable tablaDeseos = new JTable(modeloDeseos);
-
-        for (String idProd : usuario.getListaDeseos()) {
-            Producto p = inventario.buscarProducto(idProd);
-            if (p != null) {
-                modeloDeseos.addRow(new Object[]{p.getId(), p.getNombre(),
-                        formatearPrecio(gestorOfertas.obtenerPrecio(p)), p.getStock()});
-            }
-        }
-
-        JButton btnMoverCarrito = new JButton("Mover al carrito");
-        estilizarBoton(btnMoverCarrito, AMARILLO, TEXTO);
-        btnMoverCarrito.addActionListener(e -> {
-            int fila = tablaDeseos.getSelectedRow();
-            if (fila < 0) {
-                JOptionPane.showMessageDialog(ventanaDeseos, "Selecciona un producto de la lista.");
-                return;
-            }
-            String idProd = modeloDeseos.getValueAt(fila, 0).toString();
-            Producto p = inventario.buscarProducto(idProd);
-            if (p != null) {
-                if (p.getStock() <= 0) {
-                    JOptionPane.showMessageDialog(ventanaDeseos, "Este producto no tiene stock disponible.");
-                    return;
-                }
-                agregarAlCarrito(p);
-                usuario.quitarDeseo(idProd);
-                GestorIntereses.eliminarRegistro("deseos.csv", usuario.getCorreo(), idProd);
-                ventanaDeseos.dispose();
-                mostrarVentanaDeseos();
-            }
-        });
-
-        ventanaDeseos.add(new JScrollPane(tablaDeseos), BorderLayout.CENTER);
-        JPanel panelBajo = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        panelBajo.add(btnMoverCarrito);
-        ventanaDeseos.add(panelBajo, BorderLayout.SOUTH);
-        ventanaDeseos.setVisible(true);
-        
-    }
-    
     // consulta los pedidos centralizados en ADMIN y recibe los cambios de estado por socket
     private void mostrarMisPedidos() {
         if (usuario == null) {
