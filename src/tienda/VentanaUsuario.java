@@ -4,6 +4,8 @@ import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.net.Socket;
 import java.text.NumberFormat;
 import java.util.Locale;
 import javax.swing.*;
@@ -38,6 +40,7 @@ public class VentanaUsuario extends JFrame {
     // componentes de la interfaz
     private JPanel grillaCatalogo;
     private JTable tablaCarrito;
+    private JPanel panelCatalogo;
     private DefaultTableModel modeloCarrito;
     private JLabel cantidadProductosCarrito;
     private JLabel valorSubtotalCarrito;
@@ -196,25 +199,27 @@ public class VentanaUsuario extends JFrame {
     }
 
     private void mostrarCatalogo() {
-        // Arma la vista de compra y la muestra después de entrar o continuar como invitado.
-        setTitle(usuario == null ? "Catálogo - Invitado" : "Catálogo - " + usuario.getNombre());
-        JPanel catalogo = new JPanel(new BorderLayout(12, 12));
-        catalogo.setBackground(FONDO);
-        catalogo.add(crearPanelBusqueda(), BorderLayout.NORTH);
-        catalogo.add(crearPanelCatalogo(), BorderLayout.CENTER);
-        catalogo.add(crearPanelAcciones(), BorderLayout.SOUTH);
-        paneles.add(catalogo, "catalogo");
-        tarjetas.show(paneles, "catalogo");
-        getRootPane().setDefaultButton(null);
-        actualizarVista();
-        if (temporizador != null) {
-            temporizador.detener();
-        }
-        temporizador = new Temporizador(carrito, inventario, 5 , lblcontador, this); //cambiar el numero es para cambiar el coso
-        temporizador.setLabelCarrito(lblcontadorCarrito);
-        paneles.revalidate();
-        paneles.repaint();
+    setTitle(usuario == null ? "Catálogo - Invitado" : "Catálogo - " + usuario.getNombre());
+    if (panelCatalogo != null) {
+        paneles.remove(panelCatalogo);
     }
+    panelCatalogo = new JPanel(new BorderLayout(12, 12));
+    panelCatalogo.setBackground(FONDO);
+    panelCatalogo.add(crearPanelBusqueda(), BorderLayout.NORTH);
+    panelCatalogo.add(crearPanelCatalogo(), BorderLayout.CENTER);
+    panelCatalogo.add(crearPanelAcciones(), BorderLayout.SOUTH);
+    paneles.add(panelCatalogo, "catalogo");
+    tarjetas.show(paneles, "catalogo");
+    getRootPane().setDefaultButton(null);
+    actualizarVista();
+    if (temporizador != null) {
+        temporizador.detener();
+    }
+    temporizador = new Temporizador(carrito, inventario, 5, lblcontador, this);
+    temporizador.setLabelCarrito(lblcontadorCarrito);
+    paneles.revalidate();
+    paneles.repaint();
+}
 
     // construye la barra superior azul con el título y el buscador
     private JPanel crearPanelBusqueda() {
@@ -1245,57 +1250,212 @@ private JPanel crearTarjeta(Producto producto) {
         }
     }
     private void mostrarVentanaDeseos() {
-        if (usuario == null) {
-            JOptionPane.showMessageDialog(this, "Inicia sesión para ver tu lista de deseos.");
-            return;
+    if (usuario == null) {
+        JOptionPane.showMessageDialog(this, "Inicia sesión para ver tu lista de deseos.");
+        return;
+    }
+
+    JDialog ventana = new JDialog(this, "Lista de deseos", true);
+    ventana.setSize(660, 580);
+    ventana.setLocationRelativeTo(this);
+
+    JPanel raiz = new JPanel(new BorderLayout());
+    raiz.setBackground(FONDO);
+
+    // Encabezado
+    JPanel encabezado = new JPanel(new BorderLayout(12, 4));
+    encabezado.setBackground(AZUL_MARINO);
+    encabezado.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
+
+    JPanel titulos = new JPanel();
+    titulos.setOpaque(false);
+    titulos.setLayout(new BoxLayout(titulos, BoxLayout.Y_AXIS));
+    JLabel titulo = new JLabel("★ Mi lista de deseos");
+    titulo.setFont(new Font("SansSerif", Font.BOLD, 24));
+    titulo.setForeground(MARFIL);
+    JLabel subtitulo = new JLabel("Guarda lo que te gusta y llévalo al carrito cuando quieras.");
+    subtitulo.setFont(new Font("SansSerif", Font.PLAIN, 13));
+    subtitulo.setForeground(new Color(220, 230, 240));
+    titulos.add(titulo);
+    titulos.add(Box.createVerticalStrut(4));
+    titulos.add(subtitulo);
+
+    JLabel contador = new JLabel("0 productos");
+    contador.setFont(new Font("SansSerif", Font.BOLD, 14));
+    contador.setForeground(MARFIL);
+    contador.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(new Color(95, 133, 171)),
+            BorderFactory.createEmptyBorder(8, 12, 8, 12)));
+
+    encabezado.add(titulos, BorderLayout.CENTER);
+    encabezado.add(contador, BorderLayout.EAST);
+
+    // Lista de tarjetas
+    JPanel listaPanel = new JPanel();
+    listaPanel.setLayout(new BoxLayout(listaPanel, BoxLayout.Y_AXIS));
+    listaPanel.setBackground(FONDO);
+    listaPanel.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+
+    JPanel contenedor = new JPanel(new BorderLayout());
+    contenedor.setBackground(FONDO);
+    contenedor.add(listaPanel, BorderLayout.NORTH);
+
+    JScrollPane scroll = new JScrollPane(contenedor);
+    scroll.setBorder(BorderFactory.createEmptyBorder());
+    scroll.getViewport().setBackground(FONDO);
+    scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+    // Se vuelve a dibujar cada vez que cambia la lista
+    Runnable[] refrescar = new Runnable[1];
+    refrescar[0] = () -> {
+        listaPanel.removeAll();
+        int total = 0;
+        for (String id : new java.util.ArrayList<>(usuario.getListaDeseos())) {
+            Producto p = inventario.buscarProducto(id);
+            if (p == null) {
+                continue;
+            }
+            total++;
+            listaPanel.add(crearFilaDeseo(p, () -> refrescar[0].run()));
+            listaPanel.add(Box.createVerticalStrut(10));
         }
-
-        JDialog ventanaDeseos = new JDialog(this, "Lista de Deseos", true);
-        ventanaDeseos.setSize(500, 400);
-        ventanaDeseos.setLocationRelativeTo(this);
-        ventanaDeseos.setLayout(new BorderLayout(10, 10));
-
-        DefaultTableModel modeloDeseos = new DefaultTableModel(new Object[]{"ID", "Producto", "Precio", "Stock"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) { return false; }
-        };
-        JTable tablaDeseos = new JTable(modeloDeseos);
-
-        for (String idProd : usuario.getListaDeseos()) {
-            Producto p = inventario.buscarProducto(idProd);
-            if (p != null) {
-                modeloDeseos.addRow(new Object[]{p.getId(), p.getNombre(), "$" + p.getPrecio(), p.getStock()});
-            }
+        if (total == 0) {
+            JPanel vacio = new JPanel();
+            vacio.setOpaque(false);
+            vacio.setLayout(new BoxLayout(vacio, BoxLayout.Y_AXIS));
+            vacio.setBorder(BorderFactory.createEmptyBorder(60, 0, 0, 0));
+            JLabel icono = new JLabel("☆");
+            icono.setFont(new Font("SansSerif", Font.PLAIN, 56));
+            icono.setForeground(AZUL);
+            icono.setAlignmentX(Component.CENTER_ALIGNMENT);
+            JLabel mensaje = new JLabel("Tu lista de deseos está vacía");
+            mensaje.setFont(new Font("SansSerif", Font.BOLD, 20));
+            mensaje.setForeground(TEXTO);
+            mensaje.setAlignmentX(Component.CENTER_ALIGNMENT);
+            JLabel ayuda = new JLabel("Pulsa «☆ Favorito» en un producto para guardarlo aquí.");
+            ayuda.setFont(new Font("SansSerif", Font.PLAIN, 14));
+            ayuda.setForeground(TEXTO_CLARO);
+            ayuda.setAlignmentX(Component.CENTER_ALIGNMENT);
+            vacio.add(icono);
+            vacio.add(Box.createVerticalStrut(8));
+            vacio.add(mensaje);
+            vacio.add(Box.createVerticalStrut(6));
+            vacio.add(ayuda);
+            listaPanel.add(vacio);
         }
+        contador.setText(total + (total == 1 ? " producto" : " productos"));
+        listaPanel.revalidate();
+        listaPanel.repaint();
+    };
+    refrescar[0].run();
 
-        JButton btnMoverCarrito = new JButton("Mover al carrito");
-        estilizarBoton(btnMoverCarrito, AMARILLO, TEXTO);
-        btnMoverCarrito.addActionListener(e -> {
-            int fila = tablaDeseos.getSelectedRow();
-            if (fila < 0) {
-                JOptionPane.showMessageDialog(ventanaDeseos, "Selecciona un producto de la lista.");
-                return;
-            }
-            String idProd = modeloDeseos.getValueAt(fila, 0).toString();
-            Producto p = inventario.buscarProducto(idProd);
-            if (p != null) {
-                if (p.getStock() <= 0) {
-                    JOptionPane.showMessageDialog(ventanaDeseos, "Este producto no tiene stock disponible.");
-                    return;
-                }
-                agregarAlCarrito(p);
-                usuario.quitarDeseo(idProd);
-                GestorIntereses.eliminarRegistro("deseos.csv", usuario.getCorreo(), idProd);
-                ventanaDeseos.dispose();
-                mostrarVentanaDeseos();
-            }
-        });
+    // Pie
+    JPanel pie = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
+    pie.setBackground(FONDO);
+    JButton btnCerrar = new JButton("Cerrar");
+    estilizarBoton(btnCerrar, AZUL_MARINO, MARFIL);
+    btnCerrar.addActionListener(e -> ventana.dispose());
+    pie.add(btnCerrar);
 
-        ventanaDeseos.add(new JScrollPane(tablaDeseos), BorderLayout.CENTER);
-        JPanel panelBajo = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        panelBajo.add(btnMoverCarrito);
-        ventanaDeseos.add(panelBajo, BorderLayout.SOUTH);
-        ventanaDeseos.setVisible(true);
+    raiz.add(encabezado, BorderLayout.NORTH);
+    raiz.add(scroll, BorderLayout.CENTER);
+    raiz.add(pie, BorderLayout.SOUTH);
+    ventana.setContentPane(raiz);
+    ventana.setVisible(true);
+}
+
+// Una tarjeta por producto deseado: miniatura, datos y botones
+private JPanel crearFilaDeseo(Producto p, Runnable alCambiar) {
+    JPanel fila = new JPanel(new BorderLayout(16, 0));
+    fila.setBackground(SUPERFICIE);
+    fila.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(AZUL, 2),
+            BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+
+    // Miniatura
+    JLabel miniatura = new JLabel("sin imagen", SwingConstants.CENTER);
+    miniatura.setForeground(TEXTO_CLARO);
+    miniatura.setPreferredSize(new Dimension(90, 90));
+    java.io.File archivo = new java.io.File("imagenes/" + p.getId() + ".png");
+    if (archivo.exists()) {
+        ImageIcon original = new ImageIcon(archivo.getPath());
+        if (original.getIconWidth() > 0 && original.getIconHeight() > 0) {
+            double escala = Math.min(90.0 / original.getIconWidth(), 90.0 / original.getIconHeight());
+            int ancho = Math.max(1, (int) (original.getIconWidth() * escala));
+            int alto = Math.max(1, (int) (original.getIconHeight() * escala));
+            miniatura.setText("");
+            miniatura.setIcon(new ImageIcon(original.getImage()
+                    .getScaledInstance(ancho, alto, Image.SCALE_SMOOTH)));
+        }
+    }
+
+    // Datos
+    JPanel datos = new JPanel();
+    datos.setOpaque(false);
+    datos.setLayout(new BoxLayout(datos, BoxLayout.Y_AXIS));
+    JLabel nombre = new JLabel(p.getNombre());
+    nombre.setFont(new Font("SansSerif", Font.BOLD, 16));
+    nombre.setForeground(TEXTO);
+    JLabel categoria = new JLabel(String.valueOf(p.getCategoria()));
+    categoria.setFont(new Font("SansSerif", Font.PLAIN, 12));
+    categoria.setForeground(TEXTO_CLARO);
+    JLabel precio = new JLabel(formatearPrecio(p.getPrecio()));
+    precio.setFont(new Font("SansSerif", Font.BOLD, 18));
+    precio.setForeground(AZUL_MARINO);
+    boolean hayStock = p.getStock() > 0;
+    JLabel stock = new JLabel(hayStock ? "● En stock (" + p.getStock() + ")" : "● Sin stock");
+    stock.setFont(new Font("SansSerif", Font.BOLD, 12));
+    stock.setForeground(hayStock ? new Color(46, 139, 87) : NARANJA);
+    datos.add(Box.createVerticalGlue());
+    datos.add(nombre);
+    datos.add(Box.createVerticalStrut(2));
+    datos.add(categoria);
+    datos.add(Box.createVerticalStrut(6));
+    datos.add(precio);
+    datos.add(Box.createVerticalStrut(4));
+    datos.add(stock);
+    datos.add(Box.createVerticalGlue());
+
+    // Botones
+    JPanel botones = new JPanel(new GridLayout(2, 1, 0, 8));
+    botones.setOpaque(false);
+    JButton btnMover = new JButton("Mover al carrito");
+    estilizarBoton(btnMover, AMARILLO, TEXTO);
+    btnMover.setEnabled(hayStock);
+    btnMover.addActionListener(e -> {
+    if (!carrito.agregarProducto(p)) {
+        JOptionPane.showMessageDialog(this, "No hay stock suficiente para ese producto.",
+                "Stock insuficiente", JOptionPane.WARNING_MESSAGE);
+        return;
+    }
+    inventario.guardarEnArchivo();
+    temporizador.reiniciar();
+    usuario.quitarDeseo(p.getId());
+    GestorIntereses.eliminarRegistro("deseos.csv", usuario.getCorreo(), p.getId());
+    actualizarVista();
+    alCambiar.run();
+});
+    JButton btnQuitar = new JButton("Quitar");
+    estilizarBoton(btnQuitar, MARFIL, TEXTO);
+    btnQuitar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(AZUL),
+            BorderFactory.createEmptyBorder(7, 13, 7, 13)));
+    btnQuitar.addActionListener(e -> {
+        usuario.quitarDeseo(p.getId());
+        GestorIntereses.eliminarRegistro("deseos.csv", usuario.getCorreo(), p.getId());
+        actualizarVista();
+        alCambiar.run();
+    });
+    botones.add(btnMover);
+        botones.add(btnQuitar);
+
+        fila.add(miniatura, BorderLayout.WEST);
+        fila.add(datos, BorderLayout.CENTER);
+        fila.add(botones, BorderLayout.EAST);
+
+        // evita que BoxLayout estire la tarjeta a lo alto
+        fila.setMaximumSize(new Dimension(Integer.MAX_VALUE, fila.getPreferredSize().height));
+        return fila;
     }
     private void aplicarCupon() {
         if (carrito.getProductos().isEmpty()) {
