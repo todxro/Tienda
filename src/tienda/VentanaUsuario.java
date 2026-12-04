@@ -33,11 +33,10 @@ import javax.swing.text.DocumentFilter;
  * - Líneas 1656-1744: regiones de envío y fecha estimada.
  * - Líneas 1745-1853: pedidos del cliente y comprobante.
  * - Líneas 1854-1888: aplicación y retiro de cupones.
- * - Líneas 1889-2160: conexión socket y eventos de IA, pedidos y notificaciones.
- * - Líneas 2161-2182: validación de IPv4 e inicio de la aplicación.
+ * - Líneas 1889-2171: conexión socket y eventos de IA, pedidos y notificaciones.
+ * - Líneas 2172-2225: configuración de conexión e inicio de la aplicación.
  */
 public class VentanaUsuario extends JFrame {
-    private static final String IP_ADMIN = "192.168.1.158"; //poner ip no olvidar ._.
     private static final Color AZUL        = new Color(34, 96, 176);
     private static final Color AZUL_MARINO = new Color(18, 67, 121);
     private static final Color NARANJA     = new Color(244, 132, 54);
@@ -118,6 +117,7 @@ public class VentanaUsuario extends JFrame {
     private JLabel estadoMisPedidos;
     private String idPedidoPendiente;
     private String ticketPedidoActivo;
+    private boolean conexionEnCurso;
 
     public VentanaUsuario() {
         this(null);
@@ -326,6 +326,8 @@ public class VentanaUsuario extends JFrame {
         campoBuscar.setCaretColor(TEXTO_CLARO);        JButton btnBuscar = new JButton("Buscar");
         JButton btnRefrescar = new JButton("Ver todo");
         JButton btnActualizar = new JButton("Actualizar");
+        JButton btnConectarAdmin = new JButton("Conectar con ADMIN");
+        btnConectarAdmin.addActionListener(e -> conectarConAdmin());
 
         JLabel labelMin = new JLabel("Min $:");
         labelMin.setForeground(MARFIL);
@@ -377,6 +379,7 @@ public class VentanaUsuario extends JFrame {
         busqueda.add(btnBuscar);
         busqueda.add(btnRefrescar);
         busqueda.add(btnActualizar);
+        busqueda.add(btnConectarAdmin);
         busqueda.add(labelMin);
         busqueda.add(campoMin);
         busqueda.add(labelMax);
@@ -1887,11 +1890,18 @@ private JPanel crearTarjeta(Producto producto) {
     }
 
     private void conectarConAdmin() {
-        if (!esIpv4Valida(IP_ADMIN)) {
-            JOptionPane.showMessageDialog(this,
-                    "Completa la IPv4 del equipo ADMIN en la constante IP_ADMIN de VentanaUsuario.",
-                    "Falta configurar la IP de ADMIN", JOptionPane.WARNING_MESSAGE);
+        if (conexionEnCurso) {
+            JOptionPane.showMessageDialog(this, "Ya se está intentando conectar con ADMIN.",
+                    "Conexión en curso", JOptionPane.INFORMATION_MESSAGE);
             return;
+        }
+
+        String ipAdmin = solicitarIpAdmin();
+        if (ipAdmin == null) {
+            return;
+        }
+        if (clienteSocket != null) {
+            clienteSocket.close();
         }
 
         ClienteTiendaSocket[] referenciaCliente = new ClienteTiendaSocket[1];
@@ -1902,6 +1912,8 @@ private JPanel crearTarjeta(Producto producto) {
             public void alConectar() {
                 SwingUtilities.invokeLater(() -> {
                     sincronizacionInicial = false;
+                    java.util.prefs.Preferences.userNodeForPackage(VentanaUsuario.class)
+                            .put("ipAdmin", ipAdmin);
                     if (usuario != null) {
                         try {
                             referenciaCliente[0].identificarUsuario(usuario.getCorreo());
@@ -2121,16 +2133,18 @@ private JPanel crearTarjeta(Producto producto) {
         });
         referenciaCliente[0] = nuevoCliente;
         clienteSocket = nuevoCliente;
+        conexionEnCurso = true;
 
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
-                nuevoCliente.conectar(IP_ADMIN, ServidorTiendaSocket.PUERTO_PREDETERMINADO);
+                nuevoCliente.conectar(ipAdmin, ServidorTiendaSocket.PUERTO_PREDETERMINADO);
                 return null;
             }
 
             @Override
             protected void done() {
+                conexionEnCurso = false;
                 try {
                     get();
                 } catch (InterruptedException ex) {
@@ -2156,6 +2170,36 @@ private JPanel crearTarjeta(Producto producto) {
                 }
             }
         }.execute();
+    }
+
+    private String solicitarIpAdmin() {
+        String ipGuardada = java.util.prefs.Preferences.userNodeForPackage(VentanaUsuario.class)
+                .get("ipAdmin", "");
+        JTextField campoIp = new JTextField(ipGuardada, 16);
+        JPanel formulario = new JPanel(new BorderLayout(8, 8));
+        formulario.add(new JLabel("<html>Ingresa la IPv4 del equipo que ejecuta ADMIN.<br>"
+                + "ADMIN actúa como servidor; no ingreses la IP de este equipo.</html>"),
+                BorderLayout.NORTH);
+        JPanel filaIp = new JPanel(new BorderLayout(8, 0));
+        filaIp.add(new JLabel("IP de ADMIN:"), BorderLayout.WEST);
+        filaIp.add(campoIp, BorderLayout.CENTER);
+        formulario.add(filaIp, BorderLayout.CENTER);
+        formulario.add(new JLabel("Si cancelas, podrás seguir usando el catálogo sin sincronizar."),
+                BorderLayout.SOUTH);
+
+        while (true) {
+            int opcion = JOptionPane.showConfirmDialog(this, formulario, "Conectar con ADMIN",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (opcion != JOptionPane.OK_OPTION) {
+                return null;
+            }
+            String ipAdmin = campoIp.getText().trim();
+            if (esIpv4Valida(ipAdmin)) {
+                return ipAdmin;
+            }
+            JOptionPane.showMessageDialog(this, "Ingresa una dirección IPv4 válida.",
+                    "IP no válida", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private static boolean esIpv4Valida(String direccion) {

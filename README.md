@@ -102,10 +102,15 @@ En VS Code puedes seleccionar **Tienda - Cliente** o **Tienda - Administrador** 
 ### Sincronización de catálogo, promociones y pedidos
 
 El panel ADMIN inicia un servidor TCP en el puerto `25565` que puede atender a varios clientes.
-El cliente intenta conectarse automáticamente al iniciar. Antes de compilar, completa la
-constante `IP_ADMIN` en `VentanaUsuario.java` con la IPv4 del equipo ADMIN, por ejemplo
-`192.168.1.1`. El ADMIN publica altas, cambios y eliminaciones del catálogo, y el cliente
-recibe actualizaciones de catálogo, ofertas, cupones y tarifas mientras permanece conectado.
+Al iniciar el cliente aparece una ventana para ingresar la IPv4 del equipo ADMIN. ADMIN es el
+servidor y no necesita ingresar su propia IP; cada cliente debe indicar la IP del equipo ADMIN.
+En la misma red local se usa normalmente la IP local de ADMIN (por ejemplo, `192.168.1.1`).
+El cliente recuerda la última IP con conexión exitosa y permite volver a abrir la ventana con
+**Conectar con ADMIN**.
+El ADMIN publica altas, cambios y eliminaciones del catálogo, y el cliente recibe actualizaciones
+de catálogo, ofertas, cupones y tarifas mientras permanece conectado.
 El ADMIN valida y registra cada pedido con el stock y el cupón vigentes, y luego sincroniza el
 stock. Los clientes pueden consultar sus pedidos y reciben los cambios de estado por socket.
-Para equipos distintos, permite el puerto TCP `25565` en el firewall del equipo ADMIN.
+Para conectar desde otra red, configura el acceso al puerto TCP `25565` en el router/firewall de
+ADMIN o usa una VPN; en ese caso el cliente necesita la dirección accesible de ADMIN. En todos los
+casos, permite el puerto TCP `25565` en el firewall del equipo ADMIN.
